@@ -49,4 +49,68 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
     
-    return {"message": "Användare skapad!", "user_id": new_user.id, "email": new_user.email}
+    return {
+        "message": "Användare skapad!", 
+        "user_id": new_user.id, 
+        "email": new_user.email
+        }
+
+@app.post("/portfolios/")
+def create_portfolio(portfolio: schemas.PortfolioCreate, user_id: int, db: Session = Depends(get_db)):
+    # 1. Check if user is in database
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Användaren hittades inte.")
+
+    # 2. Create the portfolio and put name and user id    
+    new_portfolio = models.Portfolio(name=portfolio.name, user_id=user_id)
+    
+    # 3. Store in database
+    db.add(new_portfolio)
+    db.commit()
+    db.refresh(new_portfolio)
+    
+    return {
+        "message": "Portfölj skapad!", 
+        "portfolio_id": new_portfolio.id, 
+        "name": new_portfolio.name,
+        "owner_id": new_portfolio.user_id
+    }
+
+
+@app.post("/holdings/")
+def create_holding(holding: schemas.HoldingCreate, portfolio_id: int, db: Session = Depends(get_db)):
+    # 1. Check if portfolio in database
+    portfolio = db.query(models.Portfolio).filter(models.Portfolio.id == portfolio_id).first()
+    if not portfolio:
+        raise HTTPException(status_code=404, detail="Portföljen hittades inte.")
+
+    # 2. Create the holding
+    new_holding = models.Holding(
+        ticker=holding.ticker,
+        exchange=holding.exchange,
+        shares=holding.shares,
+        average_cost=holding.average_cost,
+        portfolio_id=portfolio_id
+    )
+    
+    # 3. Store in database
+    db.add(new_holding)
+    db.commit()
+    db.refresh(new_holding)
+    
+    return {
+        "message": "Aktie tillagd i portföljen!", 
+        "holding_id": new_holding.id, 
+        "ticker": new_holding.ticker
+    }
+
+@app.get("/users/{user_id}", response_model=schemas.User)
+def get_user_with_portfolios(user_id: int, db: Session = Depends(get_db)):
+    # Get the user. SQLAlchemy and Pydantic gets the portfolios and stocks automatically
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="Användaren hittades inte.")
+        
+    return user
