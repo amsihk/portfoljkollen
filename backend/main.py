@@ -5,32 +5,46 @@ from sqlalchemy import text
 import models
 import schemas
 import security
+from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.security import OAuth2PasswordBearer
+from jose import jwt, JWTError
 
 app = FastAPI(title="Portföljkollen API")
-
 models.Base.metadata.create_all(bind=engine)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+
 
 @app.get("/")
 def read_root():
     return {"message": "Välkommen till Portföljkollen API! Servern är igång."}
 
-# New endpoint to test the database
-@app.get("/test-db")
-def test_db_connection():
-    try:
-        # Try open and run a simple sql test
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-        return {"status": "success", "message": "Databasuppkopplingen fungerar perfekt!"}
-    except Exception as e:
-        return {"status": "error", "message": "Kunde inte ansluta till databasen.", "details": str(e)}
-    
 def get_db():
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    credentials_exception = HTTPException(
+        status_code=401,
+        detail="Kunde inte validera uppgifterna",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        # Unlock the token and read the user-ID
+        payload = jwt.decode(token, security.SECRET_KEY, algorithms=[security.ALGORITHM])
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise credentials_exception
+    except JWTError:
+        raise credentials_exception
+        
+    # Look up and return user from database
+    user = db.query(models.User).filter(models.User.id == int(user_id)).first()
+    if user is None:
+        raise credentials_exception
+    return user
 
 @app.post("/users/")
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
@@ -56,22 +70,19 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
         }
 
 @app.post("/portfolios/")
-def create_portfolio(portfolio: schemas.PortfolioCreate, user_id: int, db: Session = Depends(get_db)):
-    # 1. Check if user is in database
-    user = db.query(models.User).filter(models.User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Användaren hittades inte.")
-
-    # 2. Create the portfolio and put name and user id    
-    new_portfolio = models.Portfolio(name=portfolio.name, user_id=user_id)
+def create_portfolio(
+    portfolio: schemas.PortfolioCreate, 
+    current_user: models.User = Depends(get_current_user), 
+    db: Session = Depends(get_db)):
     
-    # 3. Store in database
+    new_portfolio = models.Portfolio(name=portfolio.name, user_id=current_user.id)
+    
     db.add(new_portfolio)
     db.commit()
     db.refresh(new_portfolio)
     
     return {
-        "message": "Portfölj skapad!", 
+        "message": "Portfölj skapad säkert!", 
         "portfolio_id": new_portfolio.id, 
         "name": new_portfolio.name,
         "owner_id": new_portfolio.user_id
@@ -79,13 +90,21 @@ def create_portfolio(portfolio: schemas.PortfolioCreate, user_id: int, db: Sessi
 
 
 @app.post("/holdings/")
-def create_holding(holding: schemas.HoldingCreate, portfolio_id: int, db: Session = Depends(get_db)):
-    # 1. Check if portfolio in database
-    portfolio = db.query(models.Portfolio).filter(models.Portfolio.id == portfolio_id).first()
+def create_holding(
+    holding: schemas.HoldingCreate, 
+    portfolio_id: int, 
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Check that the portfolio exists AND that the logged in user owns it
+    portfolio = db.query(models.Portfolio).filter(
+        models.Portfolio.id == portfolio_id,
+        models.Portfolio.user_id == current_user.id
+    ).first()
+    
     if not portfolio:
-        raise HTTPException(status_code=404, detail="Portföljen hittades inte.")
+        raise HTTPException(status_code=404, detail="Portföljen hittades inte eller tillhör inte dig.")
 
-    # 2. Create the holding
     new_holding = models.Holding(
         ticker=holding.ticker,
         exchange=holding.exchange,
@@ -94,7 +113,6 @@ def create_holding(holding: schemas.HoldingCreate, portfolio_id: int, db: Sessio
         portfolio_id=portfolio_id
     )
     
-    # 3. Store in database
     db.add(new_holding)
     db.commit()
     db.refresh(new_holding)
@@ -105,12 +123,28 @@ def create_holding(holding: schemas.HoldingCreate, portfolio_id: int, db: Sessio
         "ticker": new_holding.ticker
     }
 
-@app.get("/users/{user_id}", response_model=schemas.User)
-def get_user_with_portfolios(user_id: int, db: Session = Depends(get_db)):
-    # Get the user. SQLAlchemy and Pydantic gets the portfolios and stocks automatically
-    user = db.query(models.User).filter(models.User.id == user_id).first()
+@app.get("/users/me", response_model=schemas.User)
+def get_my_user_with_portfolios(current_user: models.User = Depends(get_current_user)):
+    return current_user
+
+@app.post("/login")
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    # 1. Find user by email (OAuth2 strict standard calls the field 'username', but we type an email in it)
+    user = db.query(models.User).filter(models.User.email == form_data.username).first()
     
-    if not user:
-        raise HTTPException(status_code=404, detail="Användaren hittades inte.")
+    # 2. Check if user exists AND if the password matches the hash
+    if not user or not security.verify_password(form_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=401, 
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
         
-    return user
+    # 3. Create the JWT token containing the user's ID
+    access_token = security.create_access_token(data={"sub": str(user.id)})
+    
+    # 4. Return the token in the exact dictionary format that FastAPI requires
+    return {
+        "access_token": access_token, 
+        "token_type": "bearer"
+    }
