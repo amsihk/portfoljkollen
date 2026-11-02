@@ -1,9 +1,17 @@
+import os
+from dotenv import load_dotenv
 import bcrypt
 from datetime import datetime, timedelta, timezone
 from jose import jwt
 
+# Load variables from .env file to the environment
+load_dotenv()
+
 # Lock for JWT. 
-SECRET_KEY = "temp"
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    raise ValueError("SECRET_KEY saknas i .env filen!")
+
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 

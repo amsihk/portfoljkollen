@@ -9,7 +9,21 @@ from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 
+from fastapi.middleware.cors import CORSMiddleware
+
+
 app = FastAPI(title="Portföljkollen API")
+
+# Unlocks the "gate" to react
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"], # Vites standardport for React
+    allow_credentials=True,
+    allow_methods=["*"], # Allows GET, POST, DELETE etc.
+    allow_headers=["*"], # Allows that we send with JWT-tokens in header
+)
+
+
 models.Base.metadata.create_all(bind=engine)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
@@ -105,23 +119,66 @@ def create_holding(
     if not portfolio:
         raise HTTPException(status_code=404, detail="Portföljen hittades inte eller tillhör inte dig.")
 
-    new_holding = models.Holding(
-        ticker=holding.ticker,
-        exchange=holding.exchange,
-        shares=holding.shares,
-        average_cost=holding.average_cost,
-        portfolio_id=portfolio_id
-    )
-    
-    db.add(new_holding)
+    existing_holding = db.query(models.Holding).filter(
+        models.Holding.portfolio_id == portfolio_id,
+        models.Holding.ticker == holding.ticker
+    ).first()
+
+    if existing_holding:
+        # Write over the old share amount and old average cost
+        existing_holding.shares = holding.shares
+        existing_holding.average_cost = holding.average_cost
+
+        db.commit()
+        db.refresh(existing_holding)
+
+        return {
+            "message": f"Innehavet för {existing_holding.ticker} har uppdaterats!",
+            "holding_id": existing_holding.id,
+            "ticker": existing_holding.ticker
+        }
+
+    else:
+        # Make a new row about the stock if it didn't exist earlier
+        new_holding = models.Holding(
+            ticker=holding.ticker,
+            exchange=holding.exchange,
+            shares=holding.shares,
+            average_cost=holding.average_cost,
+            portfolio_id=portfolio_id
+        )
+        
+        db.add(new_holding)
+        db.commit()
+        db.refresh(new_holding)
+        
+        return {
+            "message": "Aktie tillagd i portföljen!", 
+            "holding_id": new_holding.id, 
+            "ticker": new_holding.ticker
+        }
+
+@app.delete("/holdings/{holding_id}")
+def delete_holding(
+    holding_id: int, 
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # 1. Get the holding and check if YOU own it
+    holding = db.query(models.Holding).join(models.Portfolio).filter(
+        models.Holding.id == holding_id,
+        models.Portfolio.user_id == current_user.id
+    ).first()
+
+    # 2.If stock doesn't exist or belongs to another user
+    if not holding:
+        raise HTTPException(status_code=404, detail="Innehavet hittades inte eller tillhör inte dig.")
+
+    # 3. Remove row from database
+    db.delete(holding)
     db.commit()
-    db.refresh(new_holding)
-    
-    return {
-        "message": "Aktie tillagd i portföljen!", 
-        "holding_id": new_holding.id, 
-        "ticker": new_holding.ticker
-    }
+
+    return {"message": f"Innehavet (ID: {holding_id}) har raderats!"}
 
 @app.get("/users/me", response_model=schemas.User)
 def get_my_user_with_portfolios(current_user: models.User = Depends(get_current_user)):

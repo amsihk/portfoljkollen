@@ -36,4 +36,3 @@ class Holding(Base):
     average_cost = Column(Float, nullable=False)
 
     portfolio = relationship("Portfolio", back_populates="holdings")
-
