@@ -36,3 +36,26 @@ export const logout = () => {
 export const isAuthenticated = () => {
   return localStorage.getItem("token") !== null;
 };
+
+// Function to fetch the logged-in user's portfolio data
+export const getUserData = async () => {
+  // Get the token from local storage 
+  const token = localStorage.getItem("token");
+
+  const response = await fetch(`${API_URL}/users/me`, {
+    method: "GET", // GET is used to retrieve data
+    headers: {
+      "Authorization": `Bearer ${token}`
+    }
+
+  });
+  
+  if (!response.ok) {
+    throw new Error("Failed to fetch user data. Token might be invalid.")
+  }
+
+  // Convert the response to JSON and return the data
+  const data = await response.json();
+  return data;
+
+}
