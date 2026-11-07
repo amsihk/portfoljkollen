@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { getUserData, logout } from "./api";
 import AddHoldingForm from "./AddHoldingForm";
+import { deleteHolding } from "./api";
 
 function Dashboard({ onLogout }) {
   // State to hold the fetched user and portfolio data
@@ -18,13 +19,26 @@ function Dashboard({ onLogout }) {
   useEffect(() => {
     fetchPortfolio();
   }, []);
-  
+
   const handleLogout = () => {
     // Remove token from local storage
     logout();
     // Tell App.jsx that the user logged out
     onLogout();
   };
+
+  const handleDelete = async (holdingId) => {
+    if (!window.confirm("Är du säker på att du vill ta bort detta innehav?")) {
+        return; 
+    }
+    try {
+        await deleteHolding(holdingId);
+        fetchPortfolio();
+    } catch (err) {
+        console.error("Kunde inte ta bort aktien", err);
+        alert("Något gick fel vid raderingen.");
+    }
+  }
 
   return (
     <div style={{ padding: "20px", fontFamily: "sans-serif" }}>
@@ -51,9 +65,15 @@ function Dashboard({ onLogout }) {
                   <ul>
                     {/* Map through the holdings array inside this portfolio */}
                     {portfolio.holdings.map((holding) => (
-                      <li key={holding.id}>
-                        <strong>{holding.ticker}</strong>: {holding.shares} shares @ {holding.average_cost} SEK
-                      </li>
+                    <li key={holding.id} style={{ marginBottom: "10px" }}>
+                        <strong>{holding.ticker}</strong>: {holding.shares} shares @ {holding.average_cost} SEK 
+                        <button 
+                        onClick={() => handleDelete(holding.id)} 
+                        style={{ marginLeft: "10px", cursor: "pointer", color: "red" }}
+                        >
+                        Ta bort
+                        </button>
+                    </li>
                     ))}
                   </ul>
                 ) : (

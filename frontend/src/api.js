@@ -83,3 +83,22 @@ export const registerHolding = async (ticker, exchange, shares, averageCost, por
 
   return response.json();
 }
+
+export const deleteHolding = async (holdingId) => {
+  // Get JWT-token from local storage
+  const token = localStorage.getItem("token");
+
+  const response = await fetch(`${API_URL}/holdings/${holdingId}`, {
+    method: "DELETE",
+    headers: {
+      "Authorization": `Bearer ${token}`
+    }
+  });
+  
+  if (!response.ok) {
+    throw new Error("Kunde inte ta bort aktien");
+  }
+
+  return response.json();
+
+}
