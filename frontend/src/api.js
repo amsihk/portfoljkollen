@@ -57,5 +57,29 @@ export const getUserData = async () => {
   // Convert the response to JSON and return the data
   const data = await response.json();
   return data;
+}
 
+export const registerHolding = async (ticker, exchange, shares, averageCost, portfolioId) => {
+  // Get JWT-token from local storage
+  const token = localStorage.getItem("token");
+
+  const response = await fetch(`${API_URL}/holdings/?portfolio_id=${portfolioId}`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+      body: JSON.stringify({
+      ticker: ticker,
+      exchange: exchange,
+      shares: parseInt(shares),
+      average_cost: parseFloat(averageCost) 
+    })
+  }); 
+
+  if (!response.ok) {
+    throw new Error("Couldn't register the holding");
+  }
+
+  return response.json();
 }

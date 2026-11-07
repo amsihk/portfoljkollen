@@ -1,27 +1,24 @@
 import { useState, useEffect } from "react";
 import { getUserData, logout } from "./api";
+import AddHoldingForm from "./AddHoldingForm";
 
 function Dashboard({ onLogout }) {
   // State to hold the fetched user and portfolio data
   const [userData, setUserData] = useState(null);
 
-  // Fetch portfolio data when the dashboard loads
-  useEffect(() => {
-    const fetchPortfolio = async () => {
-      try {
-        // Fetch the data using our bridge
-        const data = await getUserData();
-        // Save the fetched data into our React state
-        setUserData(data);
-      } catch (err) {
-        console.error("Could not fetch user data", err);
-      }
-    };
-    
-    // Execute the helper function immediately
-    fetchPortfolio();
-  }, []); // Empty array ensures this only runs once when the component mounts
+  const fetchPortfolio = async () => { 
+    try {
+      const data = await getUserData();
+      setUserData(data);
+    } catch (err) {
+      console.error("Could not fetch user data", err);
+    }
+  };
 
+  useEffect(() => {
+    fetchPortfolio();
+  }, []);
+  
   const handleLogout = () => {
     // Remove token from local storage
     logout();
@@ -71,6 +68,13 @@ function Dashboard({ onLogout }) {
       ) : (
         <p>Loading your portfolio...</p>
       )}
+
+      {userData && userData.portfolios && userData.portfolios.length > 0 && (
+        <AddHoldingForm 
+            portfolioId={userData.portfolios[0].id} 
+            onHoldingAdded={fetchPortfolio} 
+        />
+        )}
 
       <button onClick={handleLogout} style={{ marginTop: "20px", cursor: "pointer" }}>
         Log Out
