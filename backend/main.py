@@ -1,14 +1,13 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from database import engine, SessionLocal
-from sqlalchemy import text
+from sqlalchemy import text, or_
 import models
 import schemas
 import security
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
-
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -205,3 +204,26 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         "access_token": access_token, 
         "token_type": "bearer"
     }
+
+@app.get("/stocks/search")
+def search_stocks(q: str = Query(..., min_length=1), db: Session = Depends(get_db)):
+    """
+    Search for stocks in the database by ticker or name.
+    Returns a maximum of 10 matching results.
+    """
+    search_term = f"%{q}%"
+    
+    # Query the stocks table where the ticker OR the name matches the search term
+    results = (
+        db.query(models.Stock)
+        .filter(
+            or_(
+                models.Stock.ticker.ilike(search_term),
+                models.Stock.name.ilike(search_term)
+            )
+        )
+        .limit(10)
+        .all()
+    )
+    
+    return results

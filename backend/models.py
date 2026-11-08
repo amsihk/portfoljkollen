@@ -30,9 +30,20 @@ class Holding(Base):
     # The different columns in the table 
     id = Column(Integer, primary_key=True, index=True)
     portfolio_id = Column(Integer, ForeignKey("portfolios.id"), nullable=False)
-    ticker = Column(String, index=True, nullable=False)
+    ticker = Column(String, ForeignKey("stocks.ticker"), nullable=False)
     exchange = Column(String, nullable=False)
     shares = Column(Integer, nullable=False)
     average_cost = Column(Float, nullable=False)
-
+    stock = relationship("Stock", back_populates="holdings")
+    
     portfolio = relationship("Portfolio", back_populates="holdings")
+
+class Stock(Base):
+    __tablename__ = "stocks"
+
+    # The different columns in the table
+    ticker = Column(String, primary_key=True, index=True)
+    name = Column(String, nullable=False, index=True)
+    sector = Column(String, nullable=True)
+    industry = Column(String, nullable=True)
+    holdings = relationship("Holding", back_populates="stock")
