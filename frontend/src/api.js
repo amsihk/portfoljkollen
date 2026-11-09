@@ -102,3 +102,21 @@ export const deleteHolding = async (holdingId) => {
   return response.json();
 
 }
+
+// Fetch live portfolio data from backend (including yfinance current prices)
+export const getLivePortfolio = async (portfolioId) => {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(`http://localhost:8000/portfolios/${portfolioId}/live`, {
+        method: "GET",
+        headers: {
+            "Authorization": `Bearer ${token}`
+        }
+    });
+
+    if (!response.ok) {
+        throw new Error("Kunde inte ladda in portfölj data!");
+    }
+
+    return await response.json();
+};

@@ -10,6 +10,8 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from fastapi.middleware.cors import CORSMiddleware
 
+import yfinance as yf
+
 
 app = FastAPI(title="Portföljkollen API")
 
@@ -227,3 +229,79 @@ def search_stocks(q: str = Query(..., min_length=1), db: Session = Depends(get_d
     )
     
     return results
+
+@app.get("/portfolios/{portfolio_id}/live")
+def get_live_portfolio(
+    portfolio_id: int, 
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Verify that the portfolio exists and belongs to the current user
+    portfolio = db.query(models.Portfolio).filter(
+        models.Portfolio.id == portfolio_id,
+        models.Portfolio.user_id == current_user.id
+    ).first()
+
+    if not portfolio:
+        raise HTTPException(status_code=404, detail="Portfolio not found or unauthorized access")
+
+    enriched_holdings = []
+    total_portfolio_value = 0.0
+    total_portfolio_cost = 0.0
+
+    # Iterate through all holdings to fetch live data and calculate metrics
+    for holding in portfolio.holdings:
+        ticker_obj = yf.Ticker(holding.ticker)
+        
+        # Fetch the latest price (using fast_info for better performance than .info)
+        try:
+            current_price = ticker_obj.fast_info['lastPrice']
+        except Exception:
+            # Fallback to average cost if Yahoo Finance fails to respond
+            current_price = holding.average_cost 
+        
+        # Calculate financial metrics for the individual holding
+        market_value = holding.shares * current_price
+        total_cost = holding.shares * holding.average_cost
+        profit_loss_sek = market_value - total_cost
+        
+        # Avoid division by zero if average_cost is somehow 0
+        if total_cost > 0:
+            profit_loss_percent = (profit_loss_sek / total_cost) * 100
+        else:
+            profit_loss_percent = 0.0
+
+        # Accumulate totals for the entire portfolio
+        total_portfolio_value += market_value
+        total_portfolio_cost += total_cost
+
+        # Append the calculated data to our list
+        enriched_holdings.append({
+            "id": holding.id,
+            "ticker": holding.ticker,
+            "name": holding.stock.name, 
+            "shares": holding.shares,
+            "average_cost": holding.average_cost,
+            "current_price": round(current_price, 2),
+            "market_value": round(market_value, 2),
+            "profit_loss_sek": round(profit_loss_sek, 2),
+            "profit_loss_percent": round(profit_loss_percent, 2)
+        })
+
+    # Calculate total portfolio profit and loss percentage
+    total_profit_loss_sek = total_portfolio_value - total_portfolio_cost
+    if total_portfolio_cost > 0:
+        total_profit_loss_percent = (total_profit_loss_sek / total_portfolio_cost) * 100
+    else:
+        total_profit_loss_percent = 0.0
+
+    # Return the enriched JSON structure directly to React
+    return {
+        "portfolio_id": portfolio.id,
+        "portfolio_name": portfolio.name,
+        "total_value": round(total_portfolio_value, 2),
+        "total_cost": round(total_portfolio_cost, 2),
+        "total_profit_loss_sek": round(total_profit_loss_sek, 2),
+        "total_profit_loss_percent": round(total_profit_loss_percent, 2),
+        "holdings": enriched_holdings
+    }
