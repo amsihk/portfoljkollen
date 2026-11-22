@@ -9,6 +9,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from fastapi.middleware.cors import CORSMiddleware
+from analysis.portfolio_analysis import analyze_portfolio
+from analysis.insights import generate_insights
 
 import yfinance as yf
 
@@ -304,4 +306,48 @@ def get_live_portfolio(
         "total_profit_loss_sek": round(total_profit_loss_sek, 2),
         "total_profit_loss_percent": round(total_profit_loss_percent, 2),
         "holdings": enriched_holdings
+    }
+
+@app.get("/portfolios/{portfolio_id}/analysis")
+def get_portfolio_analysis(
+    portfolio_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Verify that the portfolio exists and belongs to the current user
+    portfolio = db.query(models.Portfolio).filter(
+        models.Portfolio.id == portfolio_id,
+        models.Portfolio.user_id == current_user.id
+    ).first()
+
+    if not portfolio:
+        raise HTTPException(status_code=404, detail="Portfolio not found or unauthorized access")
+
+    # Package holdings into the clean list of dicts that analyze_portfolio expects
+    holdings_data = []
+    for holding in portfolio.holdings:
+        ticker_obj = yf.Ticker(holding.ticker)
+        try:
+            current_price = ticker_obj.fast_info["lastPrice"]
+        except Exception:
+            current_price = holding.average_cost
+
+        market_value = holding.shares * current_price
+
+        holdings_data.append({
+            "ticker": holding.ticker,
+            "value": market_value,
+            "sector": holding.stock.sector if holding.stock else "Unknown"
+        })
+
+    # Run the analysis engine
+    analysis_result = analyze_portfolio(holdings_data)
+    
+    insights = generate_insights(analysis_result)
+
+    return {
+        "portfolio_id": portfolio.id,
+        "portfolio_name": portfolio.name,
+        **analysis_result,
+        "insights": insights
     }
