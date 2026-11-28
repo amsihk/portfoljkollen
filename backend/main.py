@@ -336,6 +336,7 @@ def get_portfolio_analysis(
 
         holdings_data.append({
             "ticker": holding.ticker,
+            "name": holding.stock.name if holding.stock else holding.ticker,
             "value": market_value,
             "sector": holding.stock.sector if holding.stock else "Unknown"
         })

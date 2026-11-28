@@ -1,3 +1,36 @@
+# Mapping from English database sector names to Swedish display names
+SECTOR_TRANSLATIONS = {
+    "Commercial services": "Företagstjänster",
+    "Communications": "Kommunikation",
+    "Consumer durables": "Sällanköpsvaror",
+    "Consumer non-durables": "Dagligvaror",
+    "Consumer services": "Konsumenttjänster",
+    "Distribution services": "Distributionstjänster",
+    "Electronic technology": "Elektronikteknik",
+    "Energy minerals": "Energiråvaror",
+    "Finance": "Finans",
+    "Health services": "Hälsovårdstjänster",
+    "Health technology": "Medicinteknik",
+    "Industrial services": "Industritjänster",
+    "Miscellaneous": "Övrigt",
+    "Non-energy minerals": "Gruvdrift & metaller",
+    "Process industries": "Processindustri",
+    "Producer manufacturing": "Tillverkningsindustri",
+    "Retail trade": "Detaljhandel",
+    "Technology services": "IT-tjänster & mjukvara",
+    "Transportation": "Transport",
+    "Utilities": "Kraftförsörjning",
+    "Unknown": "Okänd bransch",
+}
+
+
+def translate_sector(sector: str | None) -> str:
+    """Translates an English sector name to Swedish, with fallback to original."""
+    if not sector:
+        return "Okänd bransch"
+    return SECTOR_TRANSLATIONS.get(sector, sector)
+
+
 def analyze_portfolio(holdings: list[dict]) -> dict:
     """
     Calculates total portfolio value, sector distribution (%),
@@ -6,11 +39,10 @@ def analyze_portfolio(holdings: list[dict]) -> dict:
     total_value = 0.0
     sector_totals = {}
 
-    # Sum total portfolio value and aggregate values per sector
+    # Sum total portfolio value and aggregate values per translated sector
     for holding in holdings:
         value = holding["value"]
-        # Fallback to "Unknown" if sector is missing or None
-        sector = holding.get("sector") or "Unknown"
+        sector = translate_sector(holding.get("sector"))
 
         total_value += value
 
@@ -32,12 +64,12 @@ def analyze_portfolio(holdings: list[dict]) -> dict:
     for sector, value in sector_totals.items():
         sector_distribution[sector] = round((value / total_value) * 100, 2)
 
-    # Calculate each holding's percentage weight in the portfolio
+    # Calculate each holding's percentage weight using the readable stock name
     holding_weights = {}
     for holding in holdings:
-        ticker = holding["ticker"]
+        label = holding.get("name") or holding["ticker"]
         weight = round((holding["value"] / total_value) * 100, 2)
-        holding_weights[ticker] = weight
+        holding_weights[label] = weight
 
     return {
         "total_value": round(total_value, 2),
@@ -49,10 +81,10 @@ def analyze_portfolio(holdings: list[dict]) -> dict:
 # Only runs when executing this file directly for local testing
 if __name__ == "__main__":
     test_holdings = [
-        {"ticker": "INVE-B.ST", "value": 40000, "sector": "Finance"},
-        {"ticker": "SHB-A.ST", "value": 10000, "sector": "Finance"},
-        {"ticker": "VOLV-B.ST", "value": 30000, "sector": "Producer manufacturing"},
-        {"ticker": "AXFO.ST", "value": 20000, "sector": "Retail trade"}
+        {"ticker": "INVE-B.ST", "name": "Investor AB ser. B", "value": 40000, "sector": "Finance"},
+        {"ticker": "SHB-A.ST", "name": "Handelsbanken A", "value": 10000, "sector": "Finance"},
+        {"ticker": "VOLV-B.ST", "name": "Volvo AB ser. B", "value": 30000, "sector": "Producer manufacturing"},
+        {"ticker": "AXFO.ST", "name": "Axfood AB", "value": 20000, "sector": "Retail trade"}
     ]
 
     result = analyze_portfolio(test_holdings)

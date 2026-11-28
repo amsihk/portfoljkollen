@@ -1,32 +1,61 @@
 import { useState, useEffect } from "react";
-import { getUserData, logout, getLivePortfolio, deleteHolding } from "./api";
+import {
+  getUserData,
+  logout,
+  getLivePortfolio,
+  getPortfolioAnalysis,
+  deleteHolding
+} from "./api";
 import AddHoldingForm from "./AddHoldingForm";
+import PortfolioAnalysis from "./PortfolioAnalysis";
+
+import "./Dashboard.css";
 
 function Dashboard({ onLogout }) {
   // State to hold the fetched user and portfolio data
   const [userData, setUserData] = useState(null);
-  
+
   // State to hold the enriched LIVE data for the first portfolio
   const [livePortfolio, setLivePortfolio] = useState(null);
   const [isLoadingLive, setIsLoadingLive] = useState(false);
 
-  const fetchData = async () => { 
+  // State to hold analysis data independently from live prices
+  const [analysis, setAnalysis] = useState(null);
+  const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
+
+  const fetchAnalysis = async (portfolioId) => {
+    setIsLoadingAnalysis(true);
+    try {
+      const analysisData = await getPortfolioAnalysis(portfolioId);
+      setAnalysis(analysisData);
+    } catch (err) {
+      console.error("Could not fetch portfolio analysis", err);
+    } finally {
+      setIsLoadingAnalysis(false);
+    }
+  };
+
+  const fetchData = async () => {
     try {
       // 1. Fetch user basic info to get the portfolio ID
       const user = await getUserData();
       setUserData(user);
 
-      // 2. If the user has a portfolio, fetch the LIVE yfinance data for it
+      // 2. If the user has a portfolio, fetch live prices and analysis in parallel
       if (user.portfolios && user.portfolios.length > 0) {
-        setIsLoadingLive(true);
         const portfolioId = user.portfolios[0].id;
+
+        // Trigger analysis without awaiting so the holdings table renders immediately
+        fetchAnalysis(portfolioId);
+
+        setIsLoadingLive(true);
         const liveData = await getLivePortfolio(portfolioId);
         setLivePortfolio(liveData);
       }
     } catch (err) {
       console.error("Could not fetch data", err);
     } finally {
-        setIsLoadingLive(false);
+      setIsLoadingLive(false);
     }
   };
 
@@ -62,103 +91,154 @@ function Dashboard({ onLogout }) {
       return "neutral-change";
   };
 
-  return (
-    <div className="dashboard-container">
-      <div className="dashboard-header">
-        <h1>Portföljkollen</h1>
-        <button className="btn-logout" onClick={handleLogout}>Logga ut</button>
-      </div>
-      
-      {userData ? (
-        <div className="dashboard-content">
-          <p>Inloggad som: <strong>{userData.email}</strong></p>
-          
-          {isLoadingLive ? (
-             <p className="loading-text">Hämtar live-kurser från marknaden...</p>
+ return (
+    <div className="dashboard-wrapper">
+      {/* Top navigation bar */}
+      <header className="dashboard-header">
+        <div className="header-inner">
+          <div className="brand">
+            <h1>Portföljkollen</h1>
+            {livePortfolio && (
+              <span className="portfolio-badge">{livePortfolio.portfolio_name}</span>
+            )}
+          </div>
+          <div className="header-actions">
+            {userData && <span className="user-email">{userData.email}</span>}
+            <button className="btn-logout" onClick={handleLogout}>
+              Logga ut
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="dashboard-container">
+        {userData ? (
+          isLoadingLive ? (
+            <p className="loading-text">Hämtar live-kurser från marknaden...</p>
           ) : livePortfolio ? (
-            <div className="portfolio-section">
-              <h2>{livePortfolio.portfolio_name}</h2>
-              
-              {/* Portfolio Totals Summary */}
-              <div className="portfolio-summary">
-                  <div className="summary-card">
-                      <span className="summary-label">Totalt Marknadsvärde</span>
-                      <strong className="summary-value">{livePortfolio.total_value.toLocaleString("sv-SE")} SEK</strong>
-                  </div>
-                  <div className="summary-card">
-                      <span className="summary-label">Investerat Belopp</span>
-                      <strong className="summary-value">{livePortfolio.total_cost.toLocaleString("sv-SE")} SEK</strong>
-                  </div>
-                  <div className="summary-card">
-                      <span className="summary-label">Utveckling</span>
-                      <strong className={`summary-value ${getChangeClass(livePortfolio.total_profit_loss_sek)}`}>
-                          {livePortfolio.total_profit_loss_sek > 0 ? "+" : ""}{livePortfolio.total_profit_loss_sek.toLocaleString("sv-SE")} SEK 
-                          ({livePortfolio.total_profit_loss_percent > 0 ? "+" : ""}{livePortfolio.total_profit_loss_percent} %)
-                      </strong>
-                  </div>
+            <>
+              {/* Top KPI Summary Row */}
+              <section className="portfolio-summary">
+                <div className="summary-card">
+                  <span className="summary-label">Totalt marknadsvärde</span>
+                  <strong className="summary-value">
+                    {livePortfolio.total_value.toLocaleString("sv-SE")} kr
+                  </strong>
+                </div>
+                <div className="summary-card">
+                  <span className="summary-label">Investerat belopp</span>
+                  <strong className="summary-value">
+                    {livePortfolio.total_cost.toLocaleString("sv-SE")} kr
+                  </strong>
+                </div>
+                <div className="summary-card">
+                  <span className="summary-label">Total utveckling</span>
+                  <strong
+                    className={`summary-value ${getChangeClass(
+                      livePortfolio.total_profit_loss_sek
+                    )}`}
+                  >
+                    {livePortfolio.total_profit_loss_sek > 0 ? "+" : ""}
+                    {livePortfolio.total_profit_loss_sek.toLocaleString("sv-SE")} kr{" "}
+                    <span className="summary-percent">
+                      ({livePortfolio.total_profit_loss_percent > 0 ? "+" : ""}
+                      {livePortfolio.total_profit_loss_percent} %)
+                    </span>
+                  </strong>
+                </div>
+              </section>
+
+              {/* Main 2-column dashboard grid */}
+              <div className="dashboard-grid">
+                {/* Left column: Holdings table + Add holding form */}
+                <div className="dashboard-main-col">
+                  <section className="holdings-card">
+                    <div className="card-header">
+                      <h3>Dina innehav</h3>
+                      <span className="card-subtitle">
+                        {livePortfolio.holdings.length} aktier
+                      </span>
+                    </div>
+
+                    {livePortfolio.holdings && livePortfolio.holdings.length > 0 ? (
+                      <div className="table-wrapper">
+                        <table className="holdings-table">
+                          <thead>
+                            <tr>
+                              <th>Aktie</th>
+                              <th className="num">Antal</th>
+                              <th className="num">GAV</th>
+                              <th className="num">Kurs</th>
+                              <th className="num">Värde</th>
+                              <th className="num">Utveckling</th>
+                              <th></th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {livePortfolio.holdings.map((holding) => (
+                              <tr key={holding.id}>
+                                <td>
+                                  <div className="stock-name">{holding.name}</div>
+                                  <div className="stock-ticker">{holding.ticker}</div>
+                                </td>
+                                <td className="num">{holding.shares}</td>
+                                <td className="num">{holding.average_cost} kr</td>
+                                <td className="num">{holding.current_price} kr</td>
+                                <td className="num strong-cell">
+                                  {holding.market_value.toLocaleString("sv-SE")} kr
+                                </td>
+                                <td className="num">
+                                  <span
+                                    className={`change-pill ${getChangeClass(
+                                      holding.profit_loss_percent
+                                    )}`}
+                                  >
+                                    {holding.profit_loss_percent > 0 ? "+" : ""}
+                                    {holding.profit_loss_percent} %
+                                  </span>
+                                </td>
+                                <td className="action-cell">
+                                  <button
+                                    className="btn-delete"
+                                    onClick={() => handleDelete(holding.id)}
+                                  >
+                                    Sälj
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="empty-text">Inga aktier i denna portfölj ännu.</p>
+                    )}
+                  </section>
+
+                  {userData.portfolios && userData.portfolios.length > 0 && (
+                    <AddHoldingForm
+                      portfolioId={userData.portfolios[0].id}
+                      onHoldingAdded={fetchData}
+                    />
+                  )}
+                </div>
+
+                {/* Right column: Portfolio Analysis sidebar */}
+                <aside className="dashboard-side-col">
+                  <PortfolioAnalysis
+                    analysis={analysis}
+                    isLoading={isLoadingAnalysis}
+                  />
+                </aside>
               </div>
-              
-              {/* Holdings Table */}
-              <div className="holdings-section">
-                <h4>Dina innehav:</h4>
-                {livePortfolio.holdings && livePortfolio.holdings.length > 0 ? (
-                  <table className="holdings-table">
-                    <thead>
-                      <tr>
-                        <th>Aktie</th>
-                        <th>Antal</th>
-                        <th>GAV</th>
-                        <th>Senaste Pris</th>
-                        <th>Värde</th>
-                        <th>Utveckling</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {livePortfolio.holdings.map((holding) => (
-                        <tr key={holding.id}>
-                          <td>
-                            <strong>{holding.name}</strong><br/>
-                            <small>{holding.ticker}</small>
-                          </td>
-                          <td>{holding.shares}</td>
-                          <td>{holding.average_cost} SEK</td>
-                          <td>{holding.current_price} SEK</td>
-                          <td>{holding.market_value.toLocaleString("sv-SE")} SEK</td>
-                          <td className={getChangeClass(holding.profit_loss_percent)}>
-                              {holding.profit_loss_percent > 0 ? "+" : ""}{holding.profit_loss_percent} %
-                          </td>
-                          <td>
-                              <button className="btn-delete" onClick={() => handleDelete(holding.id)}>
-                                Sälj
-                              </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p>Inga aktier i denna portfölj ännu.</p>
-                )}
-              </div>
-            </div>
+            </>
           ) : (
             <p>Du har ingen portfölj ännu.</p>
-          )}
-        </div>
-      ) : (
-        <p>Laddar data...</p>
-      )}
-
-      {/* Sökformuläret */}
-      {userData && userData.portfolios && userData.portfolios.length > 0 && (
-        <div className="add-holding-section">
-            <AddHoldingForm 
-                portfolioId={userData.portfolios[0].id} 
-                onHoldingAdded={fetchData} 
-            />
-        </div>
-      )}
+          )
+        ) : (
+          <p className="loading-text">Laddar data...</p>
+        )}
+      </main>
     </div>
   );
 }
