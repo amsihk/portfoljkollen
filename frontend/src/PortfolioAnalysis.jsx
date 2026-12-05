@@ -9,6 +9,14 @@ function PortfolioAnalysis({ analysis, isLoading }) {
     return null;
   }
 
+  const riskMetrics = analysis.risk_metrics;
+
+  // Format numeric risk values safely when data is missing
+  const formatMetric = (value, suffix = "") => {
+    if (value === null || value === undefined) return "–";
+    return `${value}${suffix}`;
+  };
+
   // Sort sectors from largest to smallest percentage
   const sortedSectors = Object.entries(analysis.sector_distribution || {}).sort(
     ([, a], [, b]) => b - a
@@ -32,6 +40,56 @@ function PortfolioAnalysis({ analysis, isLoading }) {
               <p>{insight.message}</p>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Risk metrics card (1-year historical analysis vs OMXS30) */}
+      {riskMetrics && riskMetrics.trading_days > 0 && (
+        <div className="analysis-card risk-card">
+          <div className="risk-header">
+            <h4>Riskanalys (1 år)</h4>
+            <span className="risk-subtitle">
+              Jämfört med OMXS30 · {riskMetrics.trading_days} börsdagar
+            </span>
+          </div>
+
+          <div className="risk-grid">
+            <div className="risk-metric-box">
+              <span className="risk-label">Volatilitet</span>
+              <strong className="risk-value">
+                {formatMetric(riskMetrics.volatility, " %")}
+              </strong>
+              <span className="risk-hint">Årlig svängning</span>
+            </div>
+
+            <div className="risk-metric-box">
+              <span className="risk-label">Beta</span>
+              <strong className="risk-value">
+                {formatMetric(riskMetrics.beta)}
+              </strong>
+              <span className="risk-hint">Känslighet mot OMXS30</span>
+            </div>
+
+            <div className="risk-metric-box">
+              <span className="risk-label">Max Drawdown</span>
+              <strong className="risk-value risk-negative">
+                {formatMetric(riskMetrics.max_drawdown, " %")}
+              </strong>
+              <span className="risk-hint">Största fall topp–botten</span>
+            </div>
+
+            <div className="risk-metric-box">
+              <span className="risk-label">Sharpe-kvot</span>
+              <strong
+                className={`risk-value ${
+                  riskMetrics.sharpe_ratio >= 1 ? "risk-positive" : ""
+                }`}
+              >
+                {formatMetric(riskMetrics.sharpe_ratio)}
+              </strong>
+              <span className="risk-hint">Riskjusterad avkastning</span>
+            </div>
+          </div>
         </div>
       )}
 

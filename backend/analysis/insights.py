@@ -1,4 +1,4 @@
-def generate_insights(analysis_result: dict) -> list[dict]:
+def generate_insights(analysis_result: dict, risk_metrics: dict | None = None) -> list[dict]:
     """
     Evaluates portfolio analysis metrics against predefined rules
     and returns a list of human-readable insights for the frontend.
@@ -44,6 +44,62 @@ def generate_insights(analysis_result: dict) -> list[dict]:
             "title": "Låg diversifiering",
             "message": f"Du har just nu bara {num_holdings} innehav. En tumregel för god riskspridning är minst 5–10 bolag i olika branscher."
         })
+
+    # Rule 4: Risk-based insights when historical metrics are available
+    if risk_metrics:
+        volatility = risk_metrics.get("volatility")
+        beta = risk_metrics.get("beta")
+        max_drawdown = risk_metrics.get("max_drawdown")
+        sharpe_ratio = risk_metrics.get("sharpe_ratio")
+
+        if volatility is not None and volatility > 25:
+            insights.append({
+                "type": "warning",
+                "title": "Hög volatilitet",
+                "message": (
+                    f"Portföljens årliga volatilitet är {volatility} %, vilket innebär "
+                    "kraftiga kurssvängningar och högre risk."
+                ),
+            })
+
+        if beta is not None and beta > 1.25:
+            insights.append({
+                "type": "warning",
+                "title": "Hög marknadskänslighet (Beta)",
+                "message": (
+                    f"Ett beta på {beta} innebär att portföljen historiskt har svängt "
+                    "betydligt mer än OMXS30."
+                ),
+            })
+        elif beta is not None and beta < 0.8:
+            insights.append({
+                "type": "info",
+                "title": "Defensiv portfölj",
+                "message": (
+                    f"Ett beta på {beta} visar att portföljen historiskt har varit mindre "
+                    "känslig för breda börsfall än OMXS30."
+                ),
+            })
+
+        if max_drawdown is not None and max_drawdown < -20:
+            insights.append({
+                "type": "warning",
+                "title": "Stort historiskt ras",
+                "message": (
+                    f"Portföljens största nedgång från topp till botten senaste året var "
+                    f"{max_drawdown} %."
+                ),
+            })
+
+        if sharpe_ratio is not None and sharpe_ratio >= 1.0:
+            insights.append({
+                "type": "success",
+                "title": "Stark riskjusterad avkastning",
+                "message": (
+                    f"En Sharpe-kvot på {sharpe_ratio} visar att du har fått bra betalt "
+                    "i avkastning i förhållande till risken."
+                ),
+            })
 
     # Fallback: Positive feedback if no warnings or notices were triggered
     if not insights:

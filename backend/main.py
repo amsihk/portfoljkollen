@@ -12,6 +12,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from analysis.portfolio_analysis import analyze_portfolio
 from analysis.insights import generate_insights
 
+from services.market_data import get_historical_prices
+from analysis.risk_analysis import calculate_risk_metrics
+
 import yfinance as yf
 
 
@@ -342,13 +345,31 @@ def get_portfolio_analysis(
         })
 
     # Run the analysis engine
-    analysis_result = analyze_portfolio(holdings_data)
-    
-    insights = generate_insights(analysis_result)
+    analysis = analyze_portfolio(holdings_data)
+
+    # Aggregate market value per ticker for risk weighting
+    ticker_values = {}
+    for item in holdings_data:
+        ticker = item["ticker"]
+        ticker_values[ticker] = ticker_values.get(ticker, 0.0) + item["value"]
+
+    # Fetch 1y historical prices (cached) and compute risk metrics against OMXS30
+    if ticker_values:
+        prices_df = get_historical_prices(list(ticker_values.keys()), period="1y")
+        risk_metrics = calculate_risk_metrics(prices_df, ticker_values)
+    else:
+        risk_metrics = {
+            "volatility": None,
+            "beta": None,
+            "max_drawdown": None,
+            "sharpe_ratio": None,
+            "trading_days": 0,
+        }
+
+    insights = generate_insights(analysis, risk_metrics=risk_metrics)
 
     return {
-        "portfolio_id": portfolio.id,
-        "portfolio_name": portfolio.name,
-        **analysis_result,
-        "insights": insights
+        **analysis,
+        "risk_metrics": risk_metrics,
+        "insights": insights,
     }

@@ -120,3 +120,68 @@
 .weight-fill {
   background-color: #10b981;
 }
+
+/* Risk metrics 2x2 grid */
+.risk-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 1rem;
+}
+
+.risk-header h4 {
+  margin: 0;
+}
+
+.risk-subtitle {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.risk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.risk-metric-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.85rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.risk-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.risk-value {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-hint {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.risk-positive {
+  color: #15803d;
+}
+
+.risk-negative {
+  color: #b91c1c;
+}
+
+/* Success insight card styling (matches warning and info cards) */
+.insight-success {
+  background-color: #f0fdf4;
+  border-left: 4px solid #16a34a;
+}
