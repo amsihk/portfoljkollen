@@ -112,32 +112,51 @@
   font-weight: 600;
 }
 
-/* Two-column layout: Holdings (left) + Analysis (right) */
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: 1.65fr 1fr;
-  gap: 1.5rem;
-  align-items: start;
+/* Segmented tab switcher below KPI cards */
+.dashboard-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background-color: #e2e8f0;
+  padding: 0.25rem;
+  border-radius: 10px;
+  margin-bottom: 1.5rem;
 }
 
-.dashboard-main-col {
+.tab-btn {
+  padding: 0.5rem 1.15rem;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: #0f172a;
+}
+
+.tab-btn.active {
+  background-color: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* Full-width container for the active tab */
+.tab-panel {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
   min-width: 0;
 }
 
-.dashboard-side-col {
-  min-width: 0;
-}
-
 /* Stack cleanly on tablets and phones */
 @media (max-width: 960px) {
   .portfolio-summary {
-    grid-template-columns: 1fr;
-  }
-
-  .dashboard-grid {
     grid-template-columns: 1fr;
   }
 

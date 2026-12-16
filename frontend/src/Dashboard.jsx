@@ -23,6 +23,9 @@ function Dashboard({ onLogout }) {
   const [analysis, setAnalysis] = useState(null);
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
 
+  // Active navigation tab ("overview" or "analysis")
+  const [activeTab, setActiveTab] = useState("overview");
+
   const fetchAnalysis = async (portfolioId) => {
     setIsLoadingAnalysis(true);
     try {
@@ -148,10 +151,27 @@ function Dashboard({ onLogout }) {
                 </div>
               </section>
 
-              {/* Main 2-column dashboard grid */}
-              <div className="dashboard-grid">
-                {/* Left column: Holdings table + Add holding form */}
-                <div className="dashboard-main-col">
+              {/* Tab switcher below KPI cards */}
+              <nav className="dashboard-tabs" aria-label="Portföljvyer">
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === "overview" ? "active" : ""}`}
+                  onClick={() => setActiveTab("overview")}
+                >
+                  Översikt
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === "analysis" ? "active" : ""}`}
+                  onClick={() => setActiveTab("analysis")}
+                >
+                  Portföljanalys
+                </button>
+              </nav>
+
+              {/* Active tab content in full width */}
+              {activeTab === "overview" ? (
+                <div className="tab-panel">
                   <section className="holdings-card">
                     <div className="card-header">
                       <h3>Dina innehav</h3>
@@ -222,15 +242,14 @@ function Dashboard({ onLogout }) {
                     />
                   )}
                 </div>
-
-                {/* Right column: Portfolio Analysis sidebar */}
-                <aside className="dashboard-side-col">
+              ) : (
+                <div className="tab-panel">
                   <PortfolioAnalysis
                     analysis={analysis}
                     isLoading={isLoadingAnalysis}
                   />
-                </aside>
-              </div>
+                </div>
+              )}
             </>
           ) : (
             <p>Du har ingen portfölj ännu.</p>

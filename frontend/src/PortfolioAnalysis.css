@@ -1,57 +1,50 @@
-/* Main container adapted for the right-hand sidebar column */
+/* Full-width portfolio analysis container */
 .analysis-section {
   margin-top: 0;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-}
-
-.analysis-section h3 {
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin: 0;
-  color: #0f172a;
+  gap: 1.5rem;
 }
 
 .analysis-section h4 {
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 600;
   margin: 0 0 1rem;
   color: #0f172a;
 }
 
-/* Stack sector and weight cards cleanly inside the sidebar */
-.analysis-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+.analysis-empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #64748b;
 }
 
+/* Insights grid (2 columns on desktop, stacked on mobile) */
 .insights-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 0.9rem;
 }
 
 .insight-card {
-  padding: 0.9rem 1.15rem;
-  border-radius: 8px;
+  padding: 0.95rem 1.2rem;
+  border-radius: 10px;
   border-left: 4px solid;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .insight-card strong {
   display: block;
   font-size: 0.95rem;
   margin-bottom: 0.25rem;
+  color: #0f172a;
 }
 
 .insight-card p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.45;
-  color: #374151;
+  color: #334155;
 }
 
 .insight-warning {
@@ -66,22 +59,24 @@
 
 .insight-success {
   background-color: #f0fdf4;
-  border-left-color: #22c55e;
+  border-left-color: #16a34a;
 }
 
 /* Two-column responsive grid for sector distribution and holding weights */
 .analysis-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
 }
 
 .analysis-card {
   background-color: #ffffff;
-  padding: 1.25rem;
-  border-radius: 10px;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  padding: 1.35rem 1.45rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  min-width: 0;
 }
 
 /* Progress bars */
@@ -97,12 +92,13 @@
   align-items: center;
   font-size: 0.9rem;
   margin-bottom: 0.35rem;
+  gap: 0.75rem;
 }
 
 .bar-track {
   width: 100%;
   height: 10px;
-  background-color: #e5e7eb;
+  background-color: #e2e8f0;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -121,11 +117,13 @@
   background-color: #10b981;
 }
 
-/* Risk metrics 2x2 grid */
+/* Risk metrics row (4 columns on desktop, 2x2 on tablet/mobile) */
 .risk-header {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
 
@@ -134,41 +132,41 @@
 }
 
 .risk-subtitle {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: #64748b;
 }
 
 .risk-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
 }
 
 .risk-metric-box {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 0.85rem 0.9rem;
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
 }
 
 .risk-label {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: #64748b;
 }
 
 .risk-value {
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   font-weight: 700;
   color: #0f172a;
   font-variant-numeric: tabular-nums;
 }
 
 .risk-hint {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: #94a3b8;
 }
 
@@ -180,8 +178,143 @@
   color: #b91c1c;
 }
 
-/* Success insight card styling (matches warning and info cards) */
-.insight-success {
-  background-color: #f0fdf4;
-  border-left: 4px solid #16a34a;
+/* Correlation matrix heatmap card */
+.correlation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.15rem;
+}
+
+.correlation-header h4 {
+  margin: 0 0 0.3rem;
+}
+
+.correlation-description {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.correlation-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: inline-block;
+}
+
+.correlation-table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.correlation-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.correlation-table th {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  padding: 0.5rem 0.6rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.correlation-table th.corr-corner {
+  text-align: left;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+}
+
+.correlation-table th.corr-row-header {
+  text-align: left;
+  color: #0f172a;
+  background-color: #f8fafc;
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+}
+
+.corr-cell {
+  text-align: center;
+  padding: 0.6rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  min-width: 62px;
+  transition: transform 0.12s ease;
+}
+
+/* Subtle heatmap palette matching the light fintech theme */
+.corr-diagonal {
+  background-color: #f1f5f9;
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.corr-very-high {
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.corr-moderate-high {
+  background-color: #ffedd5;
+  color: #9a3412;
+}
+
+.corr-neutral {
+  background-color: #f8fafc;
+  color: #334155;
+}
+
+.corr-low {
+  background-color: #eff6ff;
+  color: #1e40af;
+}
+
+.corr-negative {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+/* Responsive breakpoints */
+@media (max-width: 900px) {
+  .risk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .insights-list {
+    grid-template-columns: 1fr;
+  }
 }

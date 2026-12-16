@@ -1,4 +1,8 @@
-def generate_insights(analysis_result: dict, risk_metrics: dict | None = None) -> list[dict]:
+def generate_insights(
+    analysis_result: dict,
+    risk_metrics: dict | None = None,
+    correlation_data: dict | None = None,
+) -> list[dict]:
     """
     Evaluates portfolio analysis metrics against predefined rules
     and returns a list of human-readable insights for the frontend.
@@ -98,6 +102,22 @@ def generate_insights(analysis_result: dict, risk_metrics: dict | None = None) -
                 "message": (
                     f"En Sharpe-kvot på {sharpe_ratio} visar att du har fått bra betalt "
                     "i avkastning i förhållande till risken."
+                ),
+            })
+
+    # Rule 5: Correlation-based insights for strongly correlated stock pairs
+    if correlation_data:
+        high_pairs = correlation_data.get("high_correlation_pairs", [])
+        for pair in high_pairs[:2]:
+            ticker_a = pair["ticker_a"].replace(".ST", "")
+            ticker_b = pair["ticker_b"].replace(".ST", "")
+            corr_val = pair["correlation"]
+            insights.append({
+                "type": "warning",
+                "title": "Hög korrelation mellan innehav",
+                "message": (
+                    f"{ticker_a} och {ticker_b} har haft en historisk korrelation på {corr_val:.2f}. "
+                    "Aktierna har historiskt rört sig mycket lika, vilket ger mindre riskspridning än man kan tro."
                 ),
             })
 

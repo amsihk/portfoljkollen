@@ -14,6 +14,7 @@ from analysis.insights import generate_insights
 
 from services.market_data import get_historical_prices
 from analysis.risk_analysis import calculate_risk_metrics
+from analysis.correlation import calculate_correlation
 
 import yfinance as yf
 
@@ -353,10 +354,11 @@ def get_portfolio_analysis(
         ticker = item["ticker"]
         ticker_values[ticker] = ticker_values.get(ticker, 0.0) + item["value"]
 
-    # Fetch 1y historical prices (cached) and compute risk metrics against OMXS30
+    # Fetch 1y historical prices (cached) and compute risk metrics and correlation
     if ticker_values:
         prices_df = get_historical_prices(list(ticker_values.keys()), period="1y")
         risk_metrics = calculate_risk_metrics(prices_df, ticker_values)
+        correlation_data = calculate_correlation(prices_df, list(ticker_values.keys()))
     else:
         risk_metrics = {
             "volatility": None,
@@ -365,11 +367,21 @@ def get_portfolio_analysis(
             "sharpe_ratio": None,
             "trading_days": 0,
         }
+        correlation_data = {
+            "tickers": [],
+            "matrix": [],
+            "high_correlation_pairs": [],
+        }
 
-    insights = generate_insights(analysis, risk_metrics=risk_metrics)
+    insights = generate_insights(
+        analysis,
+        risk_metrics=risk_metrics,
+        correlation_data=correlation_data,
+    )
 
     return {
         **analysis,
         "risk_metrics": risk_metrics,
+        "correlation": correlation_data,
         "insights": insights,
     }
