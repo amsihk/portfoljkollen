@@ -1,3 +1,4 @@
+import PortfolioScoreCard from "./PortfolioScoreCard";
 import PerformanceChart from "./PerformanceChart";
 import DividendAnalysis from "./DividendAnalysis";
 import "./PortfolioAnalysis.css";
@@ -96,6 +97,9 @@ function PortfolioAnalysis({
           </div>
         )}
       </div>
+
+      {/* Overall 0-100 Portfolio Score & Recommended Horizon */}
+      {analysis.score && <PortfolioScoreCard scoreData={analysis.score} />}
 
       {/* Insights / Risk Alerts */}
       {analysis.insights && analysis.insights.length > 0 && (

@@ -12,11 +12,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from analysis.portfolio_analysis import analyze_portfolio
 from analysis.insights import generate_insights
 
-from services.market_data import get_historical_prices, get_dividend_history
+from services.market_data import (
+    get_historical_prices,
+    get_dividend_history,
+    slice_price_window,
+)
 from analysis.risk_analysis import calculate_risk_metrics, calculate_performance_series
 from analysis.correlation import calculate_correlation
 from analysis.dividend_analysis import calculate_dividend_analysis
+from analysis.scoring import calculate_portfolio_score
 
+import secrets
 import yfinance as yf
 
 
@@ -91,11 +97,21 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
         "email": new_user.email
         }
 
+def ensure_not_demo_user(current_user: models.User) -> None:
+    """Blocks write operations when authenticated as the shared read-only demo account."""
+    if current_user.email == DEMO_USER_EMAIL:
+        raise HTTPException(
+            status_code=403,
+            detail="Demokontot är skrivskyddat. Skapa ett eget konto för att bygga din egen portfölj.",
+        )
+
+
 @app.post("/portfolios/")
 def create_portfolio(
     portfolio: schemas.PortfolioCreate, 
     current_user: models.User = Depends(get_current_user), 
     db: Session = Depends(get_db)):
+    ensure_not_demo_user(current_user)
     
     new_portfolio = models.Portfolio(name=portfolio.name, user_id=current_user.id)
     
@@ -118,6 +134,8 @@ def create_holding(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    ensure_not_demo_user(current_user)
+
     # Check that the portfolio exists AND that the logged in user owns it
     portfolio = db.query(models.Portfolio).filter(
         models.Portfolio.id == portfolio_id,
@@ -172,6 +190,8 @@ def delete_holding(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    ensure_not_demo_user(current_user)
+
     # 1. Get the holding and check if YOU own it
     holding = db.query(models.Holding).join(models.Portfolio).filter(
         models.Holding.id == holding_id,
@@ -211,7 +231,90 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     # 4. Return the token in the exact dictionary format that FastAPI requires
     return {
         "access_token": access_token, 
-        "token_type": "bearer"
+        "token_type": "bearer",
+        "is_demo": user.email == DEMO_USER_EMAIL,
+    }
+
+
+DEMO_USER_EMAIL = "demo@portfoljkollen.se"
+DEMO_PORTFOLIO_NAME = "Demoportfölj – Svenska storbolag"
+DEMO_HOLDINGS = [
+    {"ticker": "INVE-B.ST", "exchange": "OMXSTO", "shares": 200, "average_cost": 310.0},
+    {"ticker": "ATCO-B.ST", "exchange": "OMXSTO", "shares": 450, "average_cost": 152.0},
+    {"ticker": "VOLV-B.ST", "exchange": "OMXSTO", "shares": 160, "average_cost": 278.0},
+    {"ticker": "SHB-A.ST", "exchange": "OMXSTO", "shares": 400, "average_cost": 122.0},
+    {"ticker": "SWED-A.ST", "exchange": "OMXSTO", "shares": 110, "average_cost": 255.0},
+    {"ticker": "AXFO.ST", "exchange": "OMXSTO", "shares": 100, "average_cost": 252.0},
+    {"ticker": "SSAB-B.ST", "exchange": "OMXSTO", "shares": 280, "average_cost": 70.0},
+    {"ticker": "CIBUS.ST", "exchange": "OMXSTO", "shares": 150, "average_cost": 148.0},
+]
+
+
+@app.post("/auth/demo")
+def login_demo(db: Session = Depends(get_db)):
+    """
+    One-click demo authentication. Ensures a seeded demo user and portfolio exist
+    (restoring default holdings if emptied) and returns a standard JWT access token.
+    """
+    # 1. Find or create the dedicated demo user
+    demo_user = db.query(models.User).filter(models.User.email == DEMO_USER_EMAIL).first()
+    if not demo_user:
+        random_password = secrets.token_urlsafe(24)
+        demo_user = models.User(
+            email=DEMO_USER_EMAIL,
+            hashed_password=security.get_password_hash(random_password),
+        )
+        db.add(demo_user)
+        db.commit()
+        db.refresh(demo_user)
+
+    # 2. Find or create the default demo portfolio
+    demo_portfolio = (
+        db.query(models.Portfolio)
+        .filter(models.Portfolio.user_id == demo_user.id)
+        .first()
+    )
+    if not demo_portfolio:
+        demo_portfolio = models.Portfolio(
+            name=DEMO_PORTFOLIO_NAME,
+            user_id=demo_user.id,
+        )
+        db.add(demo_portfolio)
+        db.commit()
+        db.refresh(demo_portfolio)
+
+    # 3. Seed realistic Swedish large-cap holdings if the portfolio is empty
+    existing_count = (
+        db.query(models.Holding)
+        .filter(models.Holding.portfolio_id == demo_portfolio.id)
+        .count()
+    )
+    if existing_count == 0:
+        for item in DEMO_HOLDINGS:
+            stock_exists = (
+                db.query(models.Stock)
+                .filter(models.Stock.ticker == item["ticker"])
+                .first()
+            )
+            if not stock_exists:
+                continue
+            db.add(
+                models.Holding(
+                    portfolio_id=demo_portfolio.id,
+                    ticker=item["ticker"],
+                    exchange=item["exchange"],
+                    shares=item["shares"],
+                    average_cost=item["average_cost"],
+                )
+            )
+        db.commit()
+
+    # 4. Issue a standard JWT token identical to /login
+    access_token = security.create_access_token(data={"sub": str(demo_user.id)})
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "is_demo": True,
     }
 
 @app.get("/stocks/search")
@@ -358,14 +461,28 @@ def get_portfolio_analysis(
         ticker = item["ticker"]
         ticker_values[ticker] = ticker_values.get(ticker, 0.0) + item["value"]
 
-    # Fetch historical prices and dividend history (cached) and compute analysis metrics
+    # Fetch 5y historical prices once (cached) and slice windows in Pandas (zero duplicate yfinance calls)
     if ticker_values:
-        prices_df = get_historical_prices(list(ticker_values.keys()), period=period)
+        ticker_list = list(ticker_values.keys())
+        full_prices_df = get_historical_prices(ticker_list, period="5y")
+        prices_df = slice_price_window(full_prices_df, period)
+
         risk_metrics = calculate_risk_metrics(prices_df, ticker_values)
         performance_data = calculate_performance_series(prices_df, ticker_values)
-        correlation_data = calculate_correlation(prices_df, list(ticker_values.keys()))
-        dividend_history = get_dividend_history(list(ticker_values.keys()))
+        correlation_data = calculate_correlation(prices_df, ticker_list)
+        dividend_history = get_dividend_history(ticker_list)
         dividend_data = calculate_dividend_analysis(holdings_data, dividend_history)
+
+        # Compute portfolio score from a fixed 3-year baseline so chart period zoom never changes the score
+        if period == "3y":
+            baseline_risk = risk_metrics
+            baseline_perf = performance_data
+            baseline_corr = correlation_data
+        else:
+            baseline_3y_df = slice_price_window(full_prices_df, "3y")
+            baseline_risk = calculate_risk_metrics(baseline_3y_df, ticker_values)
+            baseline_perf = calculate_performance_series(baseline_3y_df, ticker_values)
+            baseline_corr = calculate_correlation(baseline_3y_df, ticker_list)
     else:
         risk_metrics = {
             "volatility": None,
@@ -384,6 +501,16 @@ def get_portfolio_analysis(
             "high_correlation_pairs": [],
         }
         dividend_data = calculate_dividend_analysis([], {})
+        baseline_risk = risk_metrics
+        baseline_perf = performance_data
+        baseline_corr = correlation_data
+
+    portfolio_score = calculate_portfolio_score(
+        analysis,
+        risk_metrics=baseline_risk,
+        performance_data=baseline_perf,
+        correlation_data=baseline_corr,
+    )
 
     insights = generate_insights(
         analysis,
@@ -395,6 +522,7 @@ def get_portfolio_analysis(
     return {
         **analysis,
         "period": period,
+        "score": portfolio_score,
         "risk_metrics": risk_metrics,
         "performance": performance_data,
         "correlation": correlation_data,

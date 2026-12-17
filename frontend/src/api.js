@@ -22,19 +22,81 @@ export const login = async (email, password) => {
 
   const data = await response.json();
   
-  // Store the token in the browser's local storage
+  // Store the token and demo flag in the browser's local storage
   localStorage.setItem("token", data.access_token);
+  localStorage.setItem("is_demo", data.is_demo ? "true" : "false");
   return data;
+};
+
+// One-click demo login: retrieves a JWT token for the pre-seeded demo account
+export const loginDemo = async () => {
+  const response = await fetch(`${API_URL}/auth/demo`, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    throw new Error("Kunde inte starta demoportföljen. Kontrollera att servern är igång.");
+  }
+
+  const data = await response.json();
+  localStorage.setItem("token", data.access_token);
+  localStorage.setItem("is_demo", "true");
+  return data;
+};
+
+// Register a new user, sign them in, and initialize a default portfolio
+export const register = async (email, password) => {
+  const createRes = await fetch(`${API_URL}/users/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!createRes.ok) {
+    let message = "Kunde inte skapa konto. Kontrollera dina uppgifter.";
+    try {
+      const errBody = await createRes.json();
+      if (errBody?.detail) {
+        message = errBody.detail;
+      }
+    } catch {
+      // Fall back to default Swedish error message
+    }
+    throw new Error(message);
+  }
+
+  // Log in immediately so the new user receives a JWT token
+  const authData = await login(email, password);
+
+  // Create a default portfolio so the dashboard is ready right away
+  await fetch(`${API_URL}/portfolios/`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${authData.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name: "Min portfölj" }),
+  });
+
+  return authData;
 };
 
 // Function to logout
 export const logout = () => {
   localStorage.removeItem("token");
+  localStorage.removeItem("is_demo");
 };
 
 // Helper function to check if the user is authenticated
 export const isAuthenticated = () => {
   return localStorage.getItem("token") !== null;
+};
+
+// Helper function to check if the current session is the read-only demo account
+export const isDemoSession = () => {
+  return localStorage.getItem("is_demo") === "true";
 };
 
 // Function to fetch the logged-in user's portfolio data

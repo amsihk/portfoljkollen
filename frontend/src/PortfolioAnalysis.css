@@ -127,6 +127,231 @@
   color: #64748b;
 }
 
+/* Portfolio Score (0-100) Hero Card */
+.score-card-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 1.75rem;
+  align-items: center;
+}
+
+.score-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.score-main-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.score-ring-wrapper {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+
+.score-ring-svg {
+  display: block;
+}
+
+.score-ring-progress {
+  transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease;
+}
+
+.score-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+
+.score-number {
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-max {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.score-title-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.score-eyebrow {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.score-rating-badge {
+  display: inline-block;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.score-rec-inline {
+  font-size: 0.81rem;
+  color: #475569;
+}
+
+.score-rec-inline strong {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.horizon-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.horizon-selector-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.horizon-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.horizon-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  background-color: #e2e8f0;
+  padding: 0.18rem;
+  border-radius: 8px;
+}
+
+.horizon-pill-btn {
+  padding: 0.28rem 0.62rem;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.horizon-pill-btn:hover {
+  color: #0f172a;
+}
+
+.horizon-pill-btn.active {
+  background-color: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.horizon-reason {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.score-baseline-footnote {
+  margin: -0.35rem 0 0;
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.score-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.score-sub-item {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.score-sub-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.score-sub-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.score-sub-points {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.score-sub-points span {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.score-sub-track {
+  width: 100%;
+  height: 7px;
+  background-color: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.score-sub-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.score-sub-summary {
+  margin: 0;
+  font-size: 0.77rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
 /* Insights grid (2 columns on desktop, stacked on mobile) */
 .insights-list {
   display: grid;
@@ -693,6 +918,10 @@
 
 /* Responsive breakpoints */
 @media (max-width: 900px) {
+  .score-card-layout {
+    grid-template-columns: 1fr;
+  }
+
   .risk-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -708,6 +937,12 @@
 }
 
 @media (max-width: 520px) {
+  .score-main-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .score-breakdown-grid,
   .insights-list {
     grid-template-columns: 1fr;
   }

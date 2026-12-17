@@ -4,14 +4,15 @@ import {
   logout,
   getLivePortfolio,
   getPortfolioAnalysis,
-  deleteHolding
+  deleteHolding,
+  isDemoSession
 } from "./api";
 import AddHoldingForm from "./AddHoldingForm";
 import PortfolioAnalysis from "./PortfolioAnalysis";
 
 import "./Dashboard.css";
 
-function Dashboard({ onLogout }) {
+function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
   // State to hold the fetched user and portfolio data
   const [userData, setUserData] = useState(null);
 
@@ -96,6 +97,10 @@ function Dashboard({ onLogout }) {
     }
   }
 
+  // Detect whether the logged-in user is the shared read-only demo account
+  const isDemoUser =
+    isDemoSession() || userData?.email === "demo@portfoljkollen.se";
+
   // Helper function
   const getChangeClass = (value) => {
       if (value > 0) return "positive-change";
@@ -109,19 +114,68 @@ function Dashboard({ onLogout }) {
       <header className="dashboard-header">
         <div className="header-inner">
           <div className="brand">
-            <h1>Portföljkollen</h1>
+            <button
+              type="button"
+              className="brand-home-btn"
+              onClick={() => {
+                if (onGoToLanding) {
+                  onGoToLanding();
+                } else {
+                  setActiveTab("overview");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+              aria-label="Portföljkollen – gå till startsidan"
+            >
+              <span className="dashboard-brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 17L9 11L13 14L20 6"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="20" cy="6" r="2.2" fill="currentColor" />
+                </svg>
+              </span>
+              <h1>Portföljkollen</h1>
+            </button>
             {livePortfolio && (
               <span className="portfolio-badge">{livePortfolio.portfolio_name}</span>
             )}
           </div>
           <div className="header-actions">
-            {userData && <span className="user-email">{userData.email}</span>}
+            {userData && !isDemoUser && (
+              <span className="user-email">{userData.email}</span>
+            )}
             <button className="btn-logout" onClick={handleLogout}>
               Logga ut
             </button>
           </div>
         </div>
       </header>
+
+      {/* Read-only demo banner directly below the top header */}
+      {isDemoUser && (
+        <div className="demo-banner" role="status">
+          <div className="demo-banner-inner">
+            <span className="demo-banner-text">
+              Du visar en skrivskyddad demoportfölj. Skapa ett eget konto för att
+              lägga till dina egna innehav.
+            </span>
+            {onCreateAccountFromDemo && (
+              <button
+                type="button"
+                className="btn-demo-signup"
+                onClick={onCreateAccountFromDemo}
+              >
+                Skapa eget konto
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className="dashboard-container">
         {userData ? (
@@ -229,6 +283,12 @@ function Dashboard({ onLogout }) {
                                 <td className="action-cell">
                                   <button
                                     className="btn-delete"
+                                    disabled={isDemoUser}
+                                    title={
+                                      isDemoUser
+                                        ? "Endast läsläge i demokontot"
+                                        : "Ta bort innehav"
+                                    }
                                     onClick={() => handleDelete(holding.id)}
                                   >
                                     Sälj
@@ -245,10 +305,32 @@ function Dashboard({ onLogout }) {
                   </section>
 
                   {userData.portfolios && userData.portfolios.length > 0 && (
-                    <AddHoldingForm
-                      portfolioId={userData.portfolios[0].id}
-                      onHoldingAdded={fetchData}
-                    />
+                    isDemoUser ? (
+                      <section className="demo-readonly-card">
+                        <div>
+                          <h4>Lägg till aktie</h4>
+                          <p>
+                            Endast läsläge i demokontot. Skapa ett eget konto för
+                            att lägga till, redigera eller ta bort innehav i din
+                            egen portfölj.
+                          </p>
+                        </div>
+                        {onCreateAccountFromDemo && (
+                          <button
+                            type="button"
+                            className="btn-demo-card-cta"
+                            onClick={onCreateAccountFromDemo}
+                          >
+                            Skapa eget konto
+                          </button>
+                        )}
+                      </section>
+                    ) : (
+                      <AddHoldingForm
+                        portfolioId={userData.portfolios[0].id}
+                        onHoldingAdded={fetchData}
+                      />
+                    )
                   )}
                 </div>
               ) : (

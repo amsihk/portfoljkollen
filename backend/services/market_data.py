@@ -8,8 +8,21 @@ DEFAULT_BENCHMARK = "^OMX"
 # Cache time-to-live in seconds (12 hours)
 CACHE_TTL_SECONDS = 12 * 60 * 60
 
+# Base historical window downloaded and cached once per ticker to serve all UI zoom periods
+BASE_FETCH_PERIOD = "5y"
+
+# Supported sub-periods sliced directly in Pandas from the cached 5-year series
+_PERIOD_OFFSETS: dict[str, pd.DateOffset | None] = {
+    "1mo": pd.DateOffset(months=1),
+    "3mo": pd.DateOffset(months=3),
+    "6mo": pd.DateOffset(months=6),
+    "1y": pd.DateOffset(years=1),
+    "3y": pd.DateOffset(years=3),
+    "5y": None,
+}
+
 # In-memory cache storing historical closing price Series:
-# Key: (ticker, period) -> Value: (cached_timestamp, pd.Series)
+# Key: (ticker, cache_period) -> Value: (cached_timestamp, pd.Series)
 _history_cache: dict[tuple[str, str], tuple[float, pd.Series]] = {}
 
 # In-memory cache storing historical dividend Series:
@@ -26,6 +39,23 @@ def _is_cache_valid(cache_key: tuple[str, str]) -> bool:
     return (time.time() - cached_at) < CACHE_TTL_SECONDS
 
 
+def slice_price_window(prices_df: pd.DataFrame, period: str) -> pd.DataFrame:
+    """
+    Slices a historical price DataFrame to the requested trailing window (e.g., 6mo, 1y, 3y, 5y)
+    relative to the latest available trading date in the DataFrame.
+    """
+    if prices_df.empty or period not in _PERIOD_OFFSETS:
+        return prices_df
+
+    offset = _PERIOD_OFFSETS[period]
+    if offset is None:
+        return prices_df
+
+    end_date = prices_df.index.max()
+    cutoff_date = end_date - offset
+    return prices_df.loc[prices_df.index >= cutoff_date]
+
+
 def get_historical_prices(
     tickers: list[str],
     period: str = "1y",
@@ -33,7 +63,8 @@ def get_historical_prices(
 ) -> pd.DataFrame:
     """
     Fetches historical daily closing prices for the given tickers (and optionally OMXS30).
-    Uses an in-memory cache so only missing or expired tickers are downloaded from yfinance.
+    For periods up to 5 years, downloads and caches 5y history once per ticker and slices
+    the requested window in Pandas to avoid redundant yfinance requests across period zooms.
 
     Returns a pandas DataFrame with dates as index and ticker symbols as columns.
     """
@@ -45,17 +76,20 @@ def get_historical_prices(
     if not requested_tickers:
         return pd.DataFrame()
 
+    # Reuse the single 5y cache bucket for all standard sub-5y periods
+    cache_period = BASE_FETCH_PERIOD if period in _PERIOD_OFFSETS else period
+
     # Determine which tickers need to be fetched from Yahoo Finance
     missing_tickers = [
         ticker
         for ticker in requested_tickers
-        if not _is_cache_valid((ticker, period))
+        if not _is_cache_valid((ticker, cache_period))
     ]
 
     if missing_tickers:
         raw_data = yf.download(
             missing_tickers,
-            period=period,
+            period=cache_period,
             auto_adjust=True,
             progress=False,
         )
@@ -69,18 +103,18 @@ def get_historical_prices(
                 ticker = missing_tickers[0]
                 series = close_data.dropna()
                 if not series.empty:
-                    _history_cache[(ticker, period)] = (now, series)
+                    _history_cache[(ticker, cache_period)] = (now, series)
             elif isinstance(close_data, pd.DataFrame):
                 for ticker in missing_tickers:
                     if ticker in close_data.columns:
                         series = close_data[ticker].dropna()
                         if not series.empty:
-                            _history_cache[(ticker, period)] = (now, series)
+                            _history_cache[(ticker, cache_period)] = (now, series)
 
-    # Assemble the final DataFrame from cached Series
+    # Assemble the full cached DataFrame
     price_series = {}
     for ticker in requested_tickers:
-        cache_key = (ticker, period)
+        cache_key = (ticker, cache_period)
         if cache_key in _history_cache:
             _, series = _history_cache[cache_key]
             price_series[ticker] = series
@@ -88,9 +122,9 @@ def get_historical_prices(
     if not price_series:
         return pd.DataFrame()
 
-    # Combine all series into one DataFrame aligned by trading date
-    prices_df = pd.DataFrame(price_series)
-    return prices_df.sort_index()
+    # Combine all series into one DataFrame aligned by trading date, then slice window
+    prices_df = pd.DataFrame(price_series).sort_index()
+    return slice_price_window(prices_df, period)
 
 
 def get_dividend_history(tickers: list[str]) -> dict[str, pd.Series]:
