@@ -1,7 +1,24 @@
+import PerformanceChart from "./PerformanceChart";
+import DividendAnalysis from "./DividendAnalysis";
 import "./PortfolioAnalysis.css";
 
-function PortfolioAnalysis({ analysis, isLoading }) {
-  if (isLoading) {
+const PERIOD_OPTIONS = [
+  { value: "6mo", label: "6 mån" },
+  { value: "1y", label: "1 år" },
+  { value: "3y", label: "3 år" },
+  { value: "5y", label: "5 år" },
+];
+
+function PortfolioAnalysis({
+  analysis,
+  isLoading,
+  period = "1y",
+  onPeriodChange,
+}) {
+  const activePeriodLabel =
+    PERIOD_OPTIONS.find((opt) => opt.value === period)?.label || "1 år";
+
+  if (isLoading && !analysis) {
     return <p className="loading-text">Analyserar portföljen...</p>;
   }
 
@@ -10,6 +27,7 @@ function PortfolioAnalysis({ analysis, isLoading }) {
   }
 
   const riskMetrics = analysis.risk_metrics;
+  const concentration = analysis.concentration;
   const correlation = analysis.correlation;
   const hasCorrelation =
     correlation &&
@@ -47,7 +65,38 @@ function PortfolioAnalysis({ analysis, isLoading }) {
   );
 
   return (
-    <div className="analysis-section">
+    <div className={`analysis-section ${isLoading ? "analysis-refreshing" : ""}`}>
+      {/* Top toolbar with historical period selector */}
+      <div className="analysis-toolbar">
+        <div className="analysis-toolbar-info">
+          <span className="toolbar-label">Analysperiod</span>
+          {isLoading && (
+            <span className="toolbar-loading">Uppdaterar data...</span>
+          )}
+        </div>
+        {onPeriodChange && (
+          <div
+            className="period-selector"
+            role="group"
+            aria-label="Välj historisk analysperiod"
+          >
+            {PERIOD_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`period-btn ${
+                  period === option.value ? "active" : ""
+                }`}
+                disabled={isLoading}
+                onClick={() => onPeriodChange(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Insights / Risk Alerts */}
       {analysis.insights && analysis.insights.length > 0 && (
         <div className="insights-list">
@@ -60,11 +109,19 @@ function PortfolioAnalysis({ analysis, isLoading }) {
         </div>
       )}
 
-      {/* Risk metrics card (1-year historical analysis vs OMXS30) */}
+      {/* Historical performance chart vs OMXS30 */}
+      {analysis.performance && analysis.performance.series?.length >= 2 && (
+        <PerformanceChart
+          performance={analysis.performance}
+          periodLabel={activePeriodLabel}
+        />
+      )}
+
+      {/* Risk metrics card (historical analysis vs OMXS30) */}
       {riskMetrics && riskMetrics.trading_days > 0 && (
         <div className="analysis-card risk-card">
           <div className="risk-header">
-            <h4>Riskanalys (1 år)</h4>
+            <h4>Riskanalys ({activePeriodLabel})</h4>
             <span className="risk-subtitle">
               Jämfört med OMXS30 · {riskMetrics.trading_days} börsdagar
             </span>
@@ -139,7 +196,21 @@ function PortfolioAnalysis({ analysis, isLoading }) {
 
         {/* Individual Holding Weights */}
         <div className="analysis-card">
-          <h4>Aktievikter</h4>
+          <div className="weights-card-header">
+            <h4>Aktievikter</h4>
+            {concentration && sortedWeights.length >= 2 && (
+              <div className="concentration-badges">
+                <span className="concentration-pill">
+                  Topp 3: <strong>{concentration.top_3} %</strong>
+                </span>
+                {sortedWeights.length >= 4 && (
+                  <span className="concentration-pill">
+                    Topp 5: <strong>{concentration.top_5} %</strong>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
           {sortedWeights.length > 0 ? (
             <div className="bar-list">
               {sortedWeights.map(([ticker, percent]) => (
@@ -163,11 +234,16 @@ function PortfolioAnalysis({ analysis, isLoading }) {
         </div>
       </div>
 
+      {/* Dividend Analysis Card (TTM yield, per-stock table, 5y history chart) */}
+      {analysis.dividends && (
+        <DividendAnalysis dividends={analysis.dividends} />
+      )}
+
       {/* Correlation Matrix Heatmap */}
       <div className="analysis-card correlation-card">
         <div className="correlation-header">
           <div>
-            <h4>Korrelationsmatris (1 år)</h4>
+            <h4>Korrelationsmatris ({activePeriodLabel})</h4>
             <p className="correlation-description">
               Visar hur aktierna historiskt rört sig i förhållande till varandra:
               <strong> +1</strong> = rör sig helt lika, <strong>0</strong> = inget

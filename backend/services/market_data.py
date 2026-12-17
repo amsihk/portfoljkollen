@@ -12,6 +12,10 @@ CACHE_TTL_SECONDS = 12 * 60 * 60
 # Key: (ticker, period) -> Value: (cached_timestamp, pd.Series)
 _history_cache: dict[tuple[str, str], tuple[float, pd.Series]] = {}
 
+# In-memory cache storing historical dividend Series:
+# Key: ticker -> Value: (cached_timestamp, pd.Series)
+_dividend_cache: dict[str, tuple[float, pd.Series]] = {}
+
 
 def _is_cache_valid(cache_key: tuple[str, str]) -> bool:
     """Checks if a cached entry exists and has not exceeded the TTL."""
@@ -89,9 +93,41 @@ def get_historical_prices(
     return prices_df.sort_index()
 
 
+def get_dividend_history(tickers: list[str]) -> dict[str, pd.Series]:
+    """
+    Fetches historical dividend payout Series (date -> amount per share) for each ticker
+    using yfinance Ticker.dividends (avoiding slow/unreliable .info calls).
+    Results are cached in memory for CACHE_TTL_SECONDS.
+    """
+    unique_tickers = list(dict.fromkeys(tickers))
+    result: dict[str, pd.Series] = {}
+    now = time.time()
+
+    for ticker in unique_tickers:
+        cached = _dividend_cache.get(ticker)
+        if cached is not None and (now - cached[0]) < CACHE_TTL_SECONDS:
+            result[ticker] = cached[1]
+            continue
+
+        try:
+            divs = yf.Ticker(ticker).dividends
+            if divs is None or not isinstance(divs, pd.Series):
+                divs = pd.Series(dtype=float)
+            else:
+                divs = divs.dropna()
+        except Exception:
+            divs = pd.Series(dtype=float)
+
+        _dividend_cache[ticker] = (now, divs)
+        result[ticker] = divs
+
+    return result
+
+
 def clear_cache() -> None:
-    """Clears all cached historical price data (useful for testing)."""
+    """Clears all cached historical price and dividend data (useful for testing)."""
     _history_cache.clear()
+    _dividend_cache.clear()
 
 
 # Local test to verify yfinance fetching and cache speed

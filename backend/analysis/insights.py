@@ -2,6 +2,7 @@ def generate_insights(
     analysis_result: dict,
     risk_metrics: dict | None = None,
     correlation_data: dict | None = None,
+    dividend_data: dict | None = None,
 ) -> list[dict]:
     """
     Evaluates portfolio analysis metrics against predefined rules
@@ -90,7 +91,7 @@ def generate_insights(
                 "type": "warning",
                 "title": "Stort historiskt ras",
                 "message": (
-                    f"Portföljens största nedgång från topp till botten senaste året var "
+                    f"Portföljens största nedgång från topp till botten under vald period var "
                     f"{max_drawdown} %."
                 ),
             })
@@ -120,6 +121,36 @@ def generate_insights(
                     "Aktierna har historiskt rört sig mycket lika, vilket ger mindre riskspridning än man kan tro."
                 ),
             })
+
+    # Rule 6: Dividend-based insights when trailing 12-month dividend data is available
+    if dividend_data:
+        portfolio_yield = dividend_data.get("portfolio_yield", 0.0)
+        total_annual = dividend_data.get("total_annual_dividend", 0.0)
+        div_holdings = dividend_data.get("holdings", [])
+        paying_count = dividend_data.get("dividend_paying_count", 0)
+
+        if portfolio_yield >= 4.0 and total_annual > 0:
+            formatted_kr = f"{int(round(total_annual)):,}".replace(",", " ")
+            insights.append({
+                "type": "success",
+                "title": "Stark direktavkastning",
+                "message": (
+                    f"Din portfölj har en beräknad direktavkastning på {portfolio_yield:.2f} %, "
+                    f"vilket motsvarar cirka {formatted_kr} kr per år i utdelningar baserat på senaste 12 månaderna."
+                ),
+            })
+
+        if paying_count >= 2 and div_holdings:
+            top_payer = div_holdings[0]
+            if top_payer.get("share_of_dividends", 0.0) > 45.0:
+                insights.append({
+                    "type": "info",
+                    "title": "Koncentrerad utdelningskälla",
+                    "message": (
+                        f"{top_payer['name']} står för {top_payer['share_of_dividends']} % av portföljens "
+                        "totala årsutdelning. En sänkt utdelning där påverkar kassaflödet tydligt."
+                    ),
+                })
 
     # Fallback: Positive feedback if no warnings or notices were triggered
     if not insights:

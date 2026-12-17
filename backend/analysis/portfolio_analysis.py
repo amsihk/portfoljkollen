@@ -56,7 +56,11 @@ def analyze_portfolio(holdings: list[dict]) -> dict:
         return {
             "total_value": 0.0,
             "sector_distribution": {},
-            "holding_weights": {}
+            "holding_weights": {},
+            "concentration": {
+                "top_3": 0.0,
+                "top_5": 0.0,
+            },
         }
 
     # Convert sector totals into percentages
@@ -71,10 +75,19 @@ def analyze_portfolio(holdings: list[dict]) -> dict:
         weight = round((holding["value"] / total_value) * 100, 2)
         holding_weights[label] = weight
 
+    # Calculate Top 3 and Top 5 holding concentration percentages
+    sorted_weights = sorted(holding_weights.values(), reverse=True)
+    top_3_concentration = min(round(sum(sorted_weights[:3]), 2), 100.0)
+    top_5_concentration = min(round(sum(sorted_weights[:5]), 2), 100.0)
+
     return {
         "total_value": round(total_value, 2),
         "sector_distribution": sector_distribution,
-        "holding_weights": holding_weights
+        "holding_weights": holding_weights,
+        "concentration": {
+            "top_3": top_3_concentration,
+            "top_5": top_5_concentration,
+        },
     }
 
 

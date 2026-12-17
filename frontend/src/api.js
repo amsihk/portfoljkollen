@@ -121,16 +121,19 @@ export const getLivePortfolio = async (portfolioId) => {
     return await response.json();
 };
 
-// Fetch portfolio analysis (sector distribution, holding weights, and insights)
-export const getPortfolioAnalysis = async (portfolioId) => {
+// Fetch portfolio analysis for a given historical period (6mo, 1y, 3y, 5y)
+export const getPortfolioAnalysis = async (portfolioId, period = "1y") => {
   const token = localStorage.getItem("token");
 
-  const response = await fetch(`${API_URL}/portfolios/${portfolioId}/analysis`, {
-    method: "GET",
-    headers: {
-      "Authorization": `Bearer ${token}`
+  const response = await fetch(
+    `${API_URL}/portfolios/${portfolioId}/analysis?period=${encodeURIComponent(period)}`,
+    {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${token}`
+      }
     }
-  });
+  );
 
   if (!response.ok) {
     throw new Error("Kunde inte ladda in portföljanalysen.");

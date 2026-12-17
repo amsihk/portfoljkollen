@@ -12,9 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from analysis.portfolio_analysis import analyze_portfolio
 from analysis.insights import generate_insights
 
-from services.market_data import get_historical_prices
-from analysis.risk_analysis import calculate_risk_metrics
+from services.market_data import get_historical_prices, get_dividend_history
+from analysis.risk_analysis import calculate_risk_metrics, calculate_performance_series
 from analysis.correlation import calculate_correlation
+from analysis.dividend_analysis import calculate_dividend_analysis
 
 import yfinance as yf
 
@@ -315,6 +316,7 @@ def get_live_portfolio(
 @app.get("/portfolios/{portfolio_id}/analysis")
 def get_portfolio_analysis(
     portfolio_id: int,
+    period: str = Query("1y", pattern="^(6mo|1y|3y|5y)$"),
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -341,6 +343,8 @@ def get_portfolio_analysis(
         holdings_data.append({
             "ticker": holding.ticker,
             "name": holding.stock.name if holding.stock else holding.ticker,
+            "shares": holding.shares,
+            "current_price": current_price,
             "value": market_value,
             "sector": holding.stock.sector if holding.stock else "Unknown"
         })
@@ -354,11 +358,14 @@ def get_portfolio_analysis(
         ticker = item["ticker"]
         ticker_values[ticker] = ticker_values.get(ticker, 0.0) + item["value"]
 
-    # Fetch 1y historical prices (cached) and compute risk metrics and correlation
+    # Fetch historical prices and dividend history (cached) and compute analysis metrics
     if ticker_values:
-        prices_df = get_historical_prices(list(ticker_values.keys()), period="1y")
+        prices_df = get_historical_prices(list(ticker_values.keys()), period=period)
         risk_metrics = calculate_risk_metrics(prices_df, ticker_values)
+        performance_data = calculate_performance_series(prices_df, ticker_values)
         correlation_data = calculate_correlation(prices_df, list(ticker_values.keys()))
+        dividend_history = get_dividend_history(list(ticker_values.keys()))
+        dividend_data = calculate_dividend_analysis(holdings_data, dividend_history)
     else:
         risk_metrics = {
             "volatility": None,
@@ -367,21 +374,30 @@ def get_portfolio_analysis(
             "sharpe_ratio": None,
             "trading_days": 0,
         }
+        performance_data = {
+            "tickers": [],
+            "series": [],
+        }
         correlation_data = {
             "tickers": [],
             "matrix": [],
             "high_correlation_pairs": [],
         }
+        dividend_data = calculate_dividend_analysis([], {})
 
     insights = generate_insights(
         analysis,
         risk_metrics=risk_metrics,
         correlation_data=correlation_data,
+        dividend_data=dividend_data,
     )
 
     return {
         **analysis,
+        "period": period,
         "risk_metrics": risk_metrics,
+        "performance": performance_data,
         "correlation": correlation_data,
+        "dividends": dividend_data,
         "insights": insights,
     }

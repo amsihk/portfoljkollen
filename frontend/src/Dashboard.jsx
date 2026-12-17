@@ -22,19 +22,28 @@ function Dashboard({ onLogout }) {
   // State to hold analysis data independently from live prices
   const [analysis, setAnalysis] = useState(null);
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
+  const [analysisPeriod, setAnalysisPeriod] = useState("1y");
 
   // Active navigation tab ("overview" or "analysis")
   const [activeTab, setActiveTab] = useState("overview");
 
-  const fetchAnalysis = async (portfolioId) => {
+  const fetchAnalysis = async (portfolioId, period = analysisPeriod) => {
     setIsLoadingAnalysis(true);
     try {
-      const analysisData = await getPortfolioAnalysis(portfolioId);
+      const analysisData = await getPortfolioAnalysis(portfolioId, period);
       setAnalysis(analysisData);
     } catch (err) {
       console.error("Could not fetch portfolio analysis", err);
     } finally {
       setIsLoadingAnalysis(false);
+    }
+  };
+
+  // Switch historical analysis period and re-fetch analysis metrics
+  const handlePeriodChange = (newPeriod) => {
+    setAnalysisPeriod(newPeriod);
+    if (userData?.portfolios && userData.portfolios.length > 0) {
+      fetchAnalysis(userData.portfolios[0].id, newPeriod);
     }
   };
 
@@ -247,6 +256,8 @@ function Dashboard({ onLogout }) {
                   <PortfolioAnalysis
                     analysis={analysis}
                     isLoading={isLoadingAnalysis}
+                    period={analysisPeriod}
+                    onPeriodChange={handlePeriodChange}
                   />
                 </div>
               )}

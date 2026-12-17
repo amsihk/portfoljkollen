@@ -104,6 +104,94 @@ def calculate_risk_metrics(
     }
 
 
+def calculate_performance_series(
+    prices_df: pd.DataFrame,
+    weights: dict[str, float],
+    benchmark_ticker: str = "^OMX",
+) -> dict:
+    """
+    Calculates cumulative percentage performance series starting from 0.0%
+    for the weighted portfolio, the OMXS30 benchmark, and each individual holding.
+    Returns a JSON-serializable structure formatted directly for Recharts.
+    """
+    empty_result = {
+        "tickers": [],
+        "series": [],
+    }
+
+    if prices_df.empty or not weights:
+        return empty_result
+
+    # Keep only tickers present in prices_df with positive weight
+    valid_weights = {
+        ticker: weight
+        for ticker, weight in weights.items()
+        if ticker in prices_df.columns and weight > 0
+    }
+
+    if not valid_weights:
+        return empty_result
+
+    has_benchmark = benchmark_ticker in prices_df.columns
+    stock_tickers = list(valid_weights.keys())
+    selected_cols = stock_tickers + ([benchmark_ticker] if has_benchmark else [])
+
+    # Align all series on identical trading dates with no NaN values
+    aligned_prices = prices_df[selected_cols].dropna()
+
+    if len(aligned_prices) < 2:
+        return empty_result
+
+    # Normalize weights so they sum to 1.0
+    total_weight = sum(valid_weights.values())
+    normalized_weights = pd.Series(
+        {ticker: w / total_weight for ticker, w in valid_weights.items()}
+    )
+
+    # Weighted portfolio cumulative percentage return starting at 0.0%
+    stock_returns = aligned_prices[stock_tickers].pct_change().fillna(0.0)
+    portfolio_returns = stock_returns.dot(normalized_weights)
+    portfolio_cum = ((1 + portfolio_returns).cumprod() - 1) * 100
+    portfolio_cum.iloc[0] = 0.0
+
+    # Benchmark cumulative percentage return starting at 0.0%
+    benchmark_cum = None
+    if has_benchmark:
+        bench_prices = aligned_prices[benchmark_ticker]
+        benchmark_cum = ((bench_prices / bench_prices.iloc[0]) - 1) * 100
+        benchmark_cum.iloc[0] = 0.0
+
+    # Individual holding cumulative percentage returns using clean short ticker labels
+    short_tickers = []
+    stock_cum_map = {}
+    for ticker in stock_tickers:
+        short_label = ticker[:-3] if ticker.endswith(".ST") else ticker
+        short_tickers.append(short_label)
+        series_prices = aligned_prices[ticker]
+        cum_series = ((series_prices / series_prices.iloc[0]) - 1) * 100
+        cum_series.iloc[0] = 0.0
+        stock_cum_map[short_label] = cum_series
+
+    # Build Recharts-friendly list of dicts with pure Python floats
+    series = []
+    for idx, dt in enumerate(aligned_prices.index):
+        date_str = dt.strftime("%Y-%m-%d") if hasattr(dt, "strftime") else str(dt)[:10]
+        point = {
+            "date": date_str,
+            "portfolio": round(float(portfolio_cum.iloc[idx]), 2),
+        }
+        if benchmark_cum is not None:
+            point["OMXS30"] = round(float(benchmark_cum.iloc[idx]), 2)
+        for short_label in short_tickers:
+            point[short_label] = round(float(stock_cum_map[short_label].iloc[idx]), 2)
+        series.append(point)
+
+    return {
+        "tickers": short_tickers,
+        "series": series,
+    }
+
+
 # Local test using real historical data from market_data.py
 if __name__ == "__main__":
     from services.market_data import get_historical_prices
