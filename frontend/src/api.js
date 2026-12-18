@@ -1,5 +1,7 @@
-// Base URL to the FastAPI server
-const API_URL = "http://127.0.0.1:8000";
+// Base URL to the FastAPI server (configured via VITE_API_URL in production)
+export const API_URL = (
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 // Function to login and retrieve the JWT token
 export const login = async (email, password) => {
@@ -169,7 +171,7 @@ export const deleteHolding = async (holdingId) => {
 export const getLivePortfolio = async (portfolioId) => {
     const token = localStorage.getItem("token");
 
-    const response = await fetch(`http://localhost:8000/portfolios/${portfolioId}/live`, {
+    const response = await fetch(`${API_URL}/portfolios/${portfolioId}/live`, {
         method: "GET",
         headers: {
             "Authorization": `Bearer ${token}`
@@ -199,6 +201,36 @@ export const getPortfolioAnalysis = async (portfolioId, period = "1y") => {
 
   if (!response.ok) {
     throw new Error("Kunde inte ladda in portföljanalysen.");
+  }
+
+  return await response.json();
+};
+
+// Upload a portfolio CSV file (Avanza or generic format) to bulk import/update holdings
+export const importPortfolioCsv = async (portfolioId, file) => {
+  const token = localStorage.getItem("token");
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_URL}/portfolios/${portfolioId}/import-csv`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    let message = "Kunde inte importera CSV-filen.";
+    try {
+      const errBody = await response.json();
+      if (errBody?.detail) {
+        message = errBody.detail;
+      }
+    } catch {
+      // Keep default error message
+    }
+    throw new Error(message);
   }
 
   return await response.json();

@@ -8,6 +8,7 @@ import {
   isDemoSession
 } from "./api";
 import AddHoldingForm from "./AddHoldingForm";
+import CsvImportCard from "./CsvImportCard";
 import PortfolioAnalysis from "./PortfolioAnalysis";
 
 import "./Dashboard.css";
@@ -326,10 +327,16 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
                         )}
                       </section>
                     ) : (
-                      <AddHoldingForm
-                        portfolioId={userData.portfolios[0].id}
-                        onHoldingAdded={fetchData}
-                      />
+                      <>
+                        <AddHoldingForm
+                          portfolioId={userData.portfolios[0].id}
+                          onHoldingAdded={fetchData}
+                        />
+                        <CsvImportCard
+                          portfolioId={userData.portfolios[0].id}
+                          onImportSuccess={fetchData}
+                        />
+                      </>
                     )
                   )}
                 </div>

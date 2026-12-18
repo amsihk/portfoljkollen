@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { registerHolding } from "./api";
+import { API_URL, registerHolding } from "./api";
 import "./AddHoldingForm.css";
 
 function AddHoldingForm({ portfolioId, onHoldingAdded }) {
@@ -30,7 +30,7 @@ function AddHoldingForm({ portfolioId, onHoldingAdded }) {
       try {
         const token = localStorage.getItem("token");
         const response = await fetch(
-          `http://127.0.0.1:8000/stocks/search?q=${searchQuery}`,
+          `${API_URL}/stocks/search?q=${encodeURIComponent(searchQuery)}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

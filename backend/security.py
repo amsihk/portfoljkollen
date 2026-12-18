@@ -1,10 +1,13 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 import bcrypt
 from datetime import datetime, timedelta, timezone
 from jose import jwt
 
-# Load variables from .env file to the environment
+# Load variables from root .env (if present) or process environment
+root_env = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(root_env)
 load_dotenv()
 
 # Lock for JWT. 

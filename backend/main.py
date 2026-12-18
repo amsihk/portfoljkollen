@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from database import engine, SessionLocal
 from sqlalchemy import text, or_
@@ -17,21 +17,36 @@ from services.market_data import (
     get_dividend_history,
     slice_price_window,
 )
+from services.csv_import import parse_portfolio_csv
 from analysis.risk_analysis import calculate_risk_metrics, calculate_performance_series
 from analysis.correlation import calculate_correlation
 from analysis.dividend_analysis import calculate_dividend_analysis
 from analysis.scoring import calculate_portfolio_score
 
+import csv
+import os
+from pathlib import Path
 import secrets
 import yfinance as yf
 
 
 app = FastAPI(title="Portföljkollen API")
 
-# Unlocks the "gate" to react
+# Configure allowed CORS origins via ALLOWED_ORIGINS env var (comma-separated)
+raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+)
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in raw_origins.split(",")
+    if origin.strip()
+]
+
+# Unlocks the "gate" to React (local Vite dev server and production frontend domains)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"], # Vites standardport for React
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"], # Allows GET, POST, DELETE etc.
     allow_headers=["*"], # Allows that we send with JWT-tokens in header
@@ -39,6 +54,69 @@ app.add_middleware(
 
 
 models.Base.metadata.create_all(bind=engine)
+
+# Core Swedish large-cap stocks guaranteed to exist for the demo portfolio on fresh cloud DBs
+CORE_STOCKS = [
+    ("INVE-B.ST", "Investor AB Class B", "Finance"),
+    ("ATCO-B.ST", "Atlas Copco AB Class B", "Producer manufacturing"),
+    ("VOLV-B.ST", "Volvo AB Class B", "Producer manufacturing"),
+    ("SHB-A.ST", "Svenska Handelsbanken AB Class A", "Finance"),
+    ("SWED-A.ST", "Swedbank AB Class A", "Finance"),
+    ("AXFO.ST", "Axfood AB", "Retail trade"),
+    ("SSAB-B.ST", "SSAB AB Class B", "Producer manufacturing"),
+    ("CIBUS.ST", "Cibus Nordic Real Estate AB", "Finance"),
+]
+
+
+def _seed_stocks_if_empty() -> None:
+    """
+    Populates the stocks catalog from backend/stocks.csv on first startup
+    when connected to a brand-new cloud database (e.g. Neon/Supabase).
+    """
+    db = SessionLocal()
+    try:
+        if db.query(models.Stock).count() > 0:
+            return
+
+        csv_path = Path(__file__).resolve().parent / "stocks.csv"
+        seen_tickers: set[str] = set()
+
+        if csv_path.exists():
+            with open(csv_path, mode="r", encoding="utf-8-sig") as f:
+                for row in csv.DictReader(f):
+                    raw_name = (row.get("name") or "").strip()
+                    raw_ticker = (row.get("ticker") or "").strip()
+                    raw_sector = (row.get("sector") or "").strip() or None
+                    if not raw_ticker or not raw_name:
+                        continue
+                    clean_ticker = raw_ticker.replace("_", "-")
+                    if not clean_ticker.endswith(".ST"):
+                        clean_ticker = f"{clean_ticker}.ST"
+                    if clean_ticker in seen_tickers:
+                        continue
+                    seen_tickers.add(clean_ticker)
+                    db.add(
+                        models.Stock(
+                            ticker=clean_ticker,
+                            name=raw_name,
+                            sector=raw_sector,
+                        )
+                    )
+
+        # Ensure all core demo large-cap share classes are present
+        for ticker, name, sector in CORE_STOCKS:
+            if ticker not in seen_tickers:
+                seen_tickers.add(ticker)
+                db.add(models.Stock(ticker=ticker, name=name, sector=sector))
+
+        db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
+
+
+_seed_stocks_if_empty()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 
@@ -207,6 +285,96 @@ def delete_holding(
     db.commit()
 
     return {"message": f"Innehavet (ID: {holding_id}) har raderats!"}
+
+
+@app.post("/portfolios/{portfolio_id}/import-csv")
+async def import_portfolio_csv(
+    portfolio_id: int,
+    file: UploadFile = File(...),
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Imports Swedish stock holdings into the specified portfolio from an uploaded CSV file
+    (compatible with Avanza exports and generic Ticker/Antal/GAV CSV files).
+    """
+    ensure_not_demo_user(current_user)
+
+    portfolio = db.query(models.Portfolio).filter(
+        models.Portfolio.id == portfolio_id,
+        models.Portfolio.user_id == current_user.id,
+    ).first()
+
+    if not portfolio:
+        raise HTTPException(
+            status_code=404,
+            detail="Portföljen hittades inte eller tillhör inte dig.",
+        )
+
+    raw_bytes = await file.read()
+    try:
+        parsed = parse_portfolio_csv(raw_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    imported_count = 0
+    updated_count = 0
+    skipped = list(parsed["skipped"])
+
+    for row in parsed["rows"]:
+        # Match against the stocks catalog by normalized ticker first, then by exact name
+        stock = (
+            db.query(models.Stock)
+            .filter(models.Stock.ticker == row["ticker"])
+            .first()
+        )
+        if not stock and row.get("name"):
+            stock = (
+                db.query(models.Stock)
+                .filter(models.Stock.name.ilike(row["name"]))
+                .first()
+            )
+
+        if not stock:
+            skipped.append({
+                "label": row.get("name") or row["raw_ticker"],
+                "reason": f"Hittades inte i svenska aktielistan ({row['ticker']})",
+            })
+            continue
+
+        existing_holding = (
+            db.query(models.Holding)
+            .filter(
+                models.Holding.portfolio_id == portfolio_id,
+                models.Holding.ticker == stock.ticker,
+            )
+            .first()
+        )
+
+        if existing_holding:
+            existing_holding.shares = row["shares"]
+            existing_holding.average_cost = row["average_cost"]
+            updated_count += 1
+        else:
+            db.add(
+                models.Holding(
+                    portfolio_id=portfolio_id,
+                    ticker=stock.ticker,
+                    exchange="OMXSTO",
+                    shares=row["shares"],
+                    average_cost=row["average_cost"],
+                )
+            )
+            imported_count += 1
+
+    db.commit()
+
+    return {
+        "imported_count": imported_count,
+        "updated_count": updated_count,
+        "skipped_count": len(skipped),
+        "skipped": skipped,
+    }
 
 @app.get("/users/me", response_model=schemas.User)
 def get_my_user_with_portfolios(current_user: models.User = Depends(get_current_user)):
