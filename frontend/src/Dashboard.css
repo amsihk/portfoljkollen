@@ -96,6 +96,23 @@
   border-color: #94a3b8;
 }
 
+.btn-header-primary {
+  padding: 0.45rem 0.95rem;
+  background-color: #2563eb;
+  color: #ffffff;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.btn-header-primary:hover {
+  background-color: #1d4ed8;
+}
+
 /* Read-only demo banner below header */
 .demo-banner {
   background-color: #eff6ff;

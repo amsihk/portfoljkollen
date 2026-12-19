@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { login, register, loginDemo } from "./api";
 import "./Login.css";
 
-function Login({ initialMode = "login", onLoginSuccess, onBackToLanding }) {
+function Login({
+  initialMode = "login",
+  onModeChange,
+  onLoginSuccess,
+  onBackToLanding,
+}) {
   // Toggle between "login" and "register" modes
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
@@ -12,10 +17,19 @@ function Login({ initialMode = "login", onLoginSuccess, onBackToLanding }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isStartingDemo, setIsStartingDemo] = useState(false);
 
+  // Keep local tab state synced when navigating between /login and /register
+  useEffect(() => {
+    setMode(initialMode);
+    setError("");
+  }, [initialMode]);
+
   const switchMode = (newMode) => {
     setMode(newMode);
     setError("");
     setConfirmPassword("");
+    if (onModeChange) {
+      onModeChange(newMode);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -40,7 +54,7 @@ function Login({ initialMode = "login", onLoginSuccess, onBackToLanding }) {
       } else {
         await register(email, password);
       }
-      onLoginSuccess();
+      onLoginSuccess(false);
     } catch (err) {
       if (mode === "login") {
         setError("Inloggningen misslyckades. Kontrollera e-postadress och lösenord.");
@@ -57,11 +71,11 @@ function Login({ initialMode = "login", onLoginSuccess, onBackToLanding }) {
     setIsStartingDemo(true);
     try {
       await loginDemo();
-      onLoginSuccess();
+      onLoginSuccess(true);
     } catch (err) {
       setError(
         err.message ||
-          "Kunde inte starta demokontot. Kontrollera att servern är igång."
+          "Kunde inte öppna demoportföljen. Kontrollera att servern är igång."
       );
     } finally {
       setIsStartingDemo(false);
@@ -199,7 +213,7 @@ function Login({ initialMode = "login", onLoginSuccess, onBackToLanding }) {
             onClick={handleDemoLogin}
             disabled={isSubmitting || isStartingDemo}
           >
-            {isStartingDemo ? "Startar demokonto..." : "Testa med demokonto"}
+            {isStartingDemo ? "Öppnar demoportfölj..." : "Utforska demoportfölj"}
           </button>
         </div>
       </div>

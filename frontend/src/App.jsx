@@ -1,85 +1,178 @@
 import { useState } from "react";
+import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { isAuthenticated, isDemoSession, logout } from "./api";
 import LandingPage from "./LandingPage";
 import Login from "./Login";
 import Dashboard from "./Dashboard";
 
 function App() {
-  // Initialize auth state based on whether a token already exists in localStorage
+  const navigate = useNavigate();
+
+  // Track real authentication and read-only demo session state
   const [isLoggedIn, setIsLoggedIn] = useState(isAuthenticated());
+  const [isDemo, setIsDemo] = useState(isDemoSession());
 
-  // Track active top-level view ("landing", "login", or "dashboard")
-  const [activeView, setActiveView] = useState(
-    isAuthenticated() ? "dashboard" : "landing"
-  );
-
-  // Track whether Login should open on the "login" or "register" tab
-  const [initialAuthMode, setInitialAuthMode] = useState("login");
+  const isRealUserLoggedIn = isLoggedIn && !isDemo;
 
   const handleLogout = () => {
+    logout();
     setIsLoggedIn(false);
-    setActiveView("landing");
-    setInitialAuthMode("login");
+    setIsDemo(false);
+    navigate("/");
   };
 
-  // Navigate to the landing page when clicking the brand logo in Dashboard
+  // Navigate to the landing page without treating a demo visitor as a logged-in user
   const handleGoToLanding = () => {
-    // Exit read-only demo session cleanly when returning to the landing page
     if (isDemoSession()) {
       logout();
       setIsLoggedIn(false);
+      setIsDemo(false);
     }
-    setActiveView("landing");
+    navigate("/");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Log out of the read-only demo account and open the registration tab directly
+  // Exit read-only demo mode and go to login or registration
+  const handleOpenLoginFromDemo = () => {
+    logout();
+    setIsLoggedIn(false);
+    setIsDemo(false);
+    navigate("/login");
+  };
+
   const handleCreateAccountFromDemo = () => {
     logout();
     setIsLoggedIn(false);
-    setInitialAuthMode("register");
-    setActiveView("login");
+    setIsDemo(false);
+    navigate("/register");
   };
 
-  if (isLoggedIn && activeView === "dashboard") {
-    return (
-      <Dashboard
-        onLogout={handleLogout}
-        onGoToLanding={handleGoToLanding}
-        onCreateAccountFromDemo={handleCreateAccountFromDemo}
-      />
-    );
-  }
-
-  if (activeView === "login") {
-    return (
-      <Login
-        initialMode={initialAuthMode}
-        onLoginSuccess={() => {
-          setIsLoggedIn(true);
-          setActiveView("dashboard");
-        }}
-        onBackToLanding={() => {
-          setActiveView("landing");
-          setInitialAuthMode("login");
-        }}
-      />
-    );
-  }
+  const handleAuthSuccess = (asDemo = false) => {
+    setIsLoggedIn(true);
+    setIsDemo(Boolean(asDemo));
+    navigate(asDemo ? "/demo" : "/dashboard");
+  };
 
   return (
-    <LandingPage
-      isLoggedIn={isLoggedIn}
-      onOpenDashboard={() => setActiveView("dashboard")}
-      onOpenLogin={() => {
-        setInitialAuthMode("login");
-        setActiveView("login");
-      }}
-      onDemoSuccess={() => {
-        setIsLoggedIn(true);
-        setActiveView("dashboard");
-      }}
-    />
+    <Routes>
+      {/* Public landing page */}
+      <Route
+        path="/"
+        element={
+          <LandingPage
+            isLoggedIn={isRealUserLoggedIn}
+            onOpenDashboard={() => navigate("/dashboard")}
+            onOpenLogin={() => navigate("/login")}
+            onDemoSuccess={() => handleAuthSuccess(true)}
+          />
+        }
+      />
+
+      {/* Login & Registration views */}
+      <Route
+        path="/login"
+        element={
+          <Login
+            initialMode="login"
+            onModeChange={(newMode) =>
+              navigate(newMode === "register" ? "/register" : "/login", {
+                replace: true,
+              })
+            }
+            onLoginSuccess={handleAuthSuccess}
+            onBackToLanding={() => navigate("/")}
+          />
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <Login
+            initialMode="register"
+            onModeChange={(newMode) =>
+              navigate(newMode === "register" ? "/register" : "/login", {
+                replace: true,
+              })
+            }
+            onLoginSuccess={handleAuthSuccess}
+            onBackToLanding={() => navigate("/")}
+          />
+        }
+      />
+
+      {/* Read-only demo routes (supports browser Back between tabs and landing page) */}
+      <Route
+        path="/demo"
+        element={
+          <Dashboard
+            isDemoRoute
+            activeTab="overview"
+            onTabChange={(tab) =>
+              navigate(tab === "analysis" ? "/demo/analys" : "/demo")
+            }
+            onLogout={handleLogout}
+            onGoToLanding={handleGoToLanding}
+            onOpenLoginFromDemo={handleOpenLoginFromDemo}
+            onCreateAccountFromDemo={handleCreateAccountFromDemo}
+          />
+        }
+      />
+      <Route
+        path="/demo/analys"
+        element={
+          <Dashboard
+            isDemoRoute
+            activeTab="analysis"
+            onTabChange={(tab) =>
+              navigate(tab === "analysis" ? "/demo/analys" : "/demo")
+            }
+            onLogout={handleLogout}
+            onGoToLanding={handleGoToLanding}
+            onOpenLoginFromDemo={handleOpenLoginFromDemo}
+            onCreateAccountFromDemo={handleCreateAccountFromDemo}
+          />
+        }
+      />
+
+      {/* Authenticated user dashboard routes */}
+      <Route
+        path="/dashboard"
+        element={
+          isRealUserLoggedIn ? (
+            <Dashboard
+              activeTab="overview"
+              onTabChange={(tab) =>
+                navigate(tab === "analysis" ? "/dashboard/analys" : "/dashboard")
+              }
+              onLogout={handleLogout}
+              onGoToLanding={handleGoToLanding}
+            />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/dashboard/analys"
+        element={
+          isRealUserLoggedIn ? (
+            <Dashboard
+              activeTab="analysis"
+              onTabChange={(tab) =>
+                navigate(tab === "analysis" ? "/dashboard/analys" : "/dashboard")
+              }
+              onLogout={handleLogout}
+              onGoToLanding={handleGoToLanding}
+            />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+
+      {/* Fallback route */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

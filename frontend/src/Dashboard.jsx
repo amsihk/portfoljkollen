@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import {
   getUserData,
   logout,
+  loginDemo,
+  isAuthenticated,
   getLivePortfolio,
   getPortfolioAnalysis,
   deleteHolding,
@@ -13,7 +15,15 @@ import PortfolioAnalysis from "./PortfolioAnalysis";
 
 import "./Dashboard.css";
 
-function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
+function Dashboard({
+  isDemoRoute = false,
+  activeTab: controlledTab,
+  onTabChange,
+  onLogout,
+  onGoToLanding,
+  onOpenLoginFromDemo,
+  onCreateAccountFromDemo,
+}) {
   // State to hold the fetched user and portfolio data
   const [userData, setUserData] = useState(null);
 
@@ -26,8 +36,17 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
   const [analysisPeriod, setAnalysisPeriod] = useState("1y");
 
-  // Active navigation tab ("overview" or "analysis")
-  const [activeTab, setActiveTab] = useState("overview");
+  // Active navigation tab ("overview" or "analysis"), driven by URL route when provided
+  const [localTab, setLocalTab] = useState("overview");
+  const activeTab = controlledTab || localTab;
+
+  const setActiveTab = (tab) => {
+    if (onTabChange) {
+      onTabChange(tab);
+    } else {
+      setLocalTab(tab);
+    }
+  };
 
   // Holding currently pending removal in the custom confirmation modal
   const [holdingToDelete, setHoldingToDelete] = useState(null);
@@ -55,6 +74,11 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
 
   const fetchData = async () => {
     try {
+      // Ensure a read-only demo token exists when landing directly on /demo or /demo/analys
+      if (isDemoRoute && (!isAuthenticated() || !isDemoSession())) {
+        await loginDemo();
+      }
+
       // 1. Fetch user basic info to get the portfolio ID
       const user = await getUserData();
       setUserData(user);
@@ -103,9 +127,11 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
     }
   };
 
-  // Detect whether the logged-in user is the shared read-only demo account
+  // Detect whether the visitor is viewing the read-only demo portfolio
   const isDemoUser =
-    isDemoSession() || userData?.email === "demo@portfoljkollen.se";
+    isDemoRoute ||
+    isDemoSession() ||
+    userData?.email === "demo@portfoljkollen.se";
 
   // Helper function
   const getChangeClass = (value) => {
@@ -152,12 +178,33 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
             )}
           </div>
           <div className="header-actions">
-            {userData && !isDemoUser && (
-              <span className="user-email">{userData.email}</span>
+            {isDemoUser ? (
+              <>
+                <button
+                  type="button"
+                  className="btn-logout"
+                  onClick={onOpenLoginFromDemo || handleLogout}
+                >
+                  Logga in
+                </button>
+                <button
+                  type="button"
+                  className="btn-header-primary"
+                  onClick={onCreateAccountFromDemo || handleLogout}
+                >
+                  Skapa konto
+                </button>
+              </>
+            ) : (
+              <>
+                {userData && (
+                  <span className="user-email">{userData.email}</span>
+                )}
+                <button className="btn-logout" onClick={handleLogout}>
+                  Logga ut
+                </button>
+              </>
             )}
-            <button className="btn-logout" onClick={handleLogout}>
-              Logga ut
-            </button>
           </div>
         </div>
       </header>
@@ -167,8 +214,8 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
         <div className="demo-banner" role="status">
           <div className="demo-banner-inner">
             <span className="demo-banner-text">
-              Du visar en skrivskyddad demoportfölj. Skapa ett eget konto för att
-              lägga till dina egna innehav.
+              Du utforskar en demoportfölj i läsläge. Skapa ett eget konto för
+              att lägga till dina egna innehav.
             </span>
             {onCreateAccountFromDemo && (
               <button
@@ -293,7 +340,7 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
                                     disabled={isDemoUser}
                                     title={
                                       isDemoUser
-                                        ? "Endast läsläge i demokontot"
+                                        ? "Endast läsläge i demoläget"
                                         : "Ta bort innehav från portföljen"
                                     }
                                     onClick={() => setHoldingToDelete(holding)}
@@ -317,9 +364,9 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
                         <div>
                           <h4>Lägg till aktie</h4>
                           <p>
-                            Endast läsläge i demokontot. Skapa ett eget konto för
-                            att lägga till, redigera eller ta bort innehav i din
-                            egen portfölj.
+                            Endast läsläge i demoläget. Skapa ett eget konto för
+                            att lägga till, importera via CSV eller ta bort
+                            innehav i din egen portfölj.
                           </p>
                         </div>
                         {onCreateAccountFromDemo && (
