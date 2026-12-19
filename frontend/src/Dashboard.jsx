@@ -29,6 +29,10 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
   // Active navigation tab ("overview" or "analysis")
   const [activeTab, setActiveTab] = useState("overview");
 
+  // Holding currently pending removal in the custom confirmation modal
+  const [holdingToDelete, setHoldingToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const fetchAnalysis = async (portfolioId, period = analysisPeriod) => {
     setIsLoadingAnalysis(true);
     try {
@@ -84,19 +88,20 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
     onLogout();
   };
 
-  const handleDelete = async (holdingId) => {
-    if (!window.confirm("Är du säker på att du vill ta bort detta innehav?")) {
-        return; 
-    }
+  const handleConfirmDelete = async () => {
+    if (!holdingToDelete) return;
+    setIsDeleting(true);
     try {
-        await deleteHolding(holdingId);
-        // Re-fetch all data to recalculate totals after deletion
-        fetchData();
+      await deleteHolding(holdingToDelete.id);
+      setHoldingToDelete(null);
+      // Re-fetch all data to recalculate totals after removal
+      fetchData();
     } catch (err) {
-        console.error("Kunde inte ta bort aktien", err);
-        alert("Något gick fel vid raderingen.");
+      console.error("Kunde inte ta bort innehavet", err);
+    } finally {
+      setIsDeleting(false);
     }
-  }
+  };
 
   // Detect whether the logged-in user is the shared read-only demo account
   const isDemoUser =
@@ -283,16 +288,17 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
                                 </td>
                                 <td className="action-cell">
                                   <button
+                                    type="button"
                                     className="btn-delete"
                                     disabled={isDemoUser}
                                     title={
                                       isDemoUser
                                         ? "Endast läsläge i demokontot"
-                                        : "Ta bort innehav"
+                                        : "Ta bort innehav från portföljen"
                                     }
-                                    onClick={() => handleDelete(holding.id)}
+                                    onClick={() => setHoldingToDelete(holding)}
                                   >
-                                    Sälj
+                                    Ta bort
                                   </button>
                                 </td>
                               </tr>
@@ -358,6 +364,56 @@ function Dashboard({ onLogout, onGoToLanding, onCreateAccountFromDemo }) {
           <p className="loading-text">Laddar data...</p>
         )}
       </main>
+
+      {/* Discreet legal & informational disclaimer footer */}
+      <footer className="dashboard-footer">
+        <div className="dashboard-footer-inner">
+          <p>
+            Portföljkollen är ett analysverktyg för överblick och utbildning –
+            inte finansiell rådgivning. Inga riktiga aktieköp eller försäljningar
+            utförs på plattformen, och historisk avkastning är ingen garanti för
+            framtida resultat.
+          </p>
+        </div>
+      </footer>
+
+      {/* Custom confirmation modal replacing native browser window.confirm */}
+      {holdingToDelete && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-modal-title"
+          onClick={() => !isDeleting && setHoldingToDelete(null)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h4 id="delete-modal-title">Ta bort innehav?</h4>
+            <p className="modal-text">
+              Vill du ta bort <strong>{holdingToDelete.name}</strong> (
+              {holdingToDelete.shares} st) från din portfölj? Detta påverkar bara
+              din lista i Portföljkollen.
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-modal-cancel"
+                disabled={isDeleting}
+                onClick={() => setHoldingToDelete(null)}
+              >
+                Avbryt
+              </button>
+              <button
+                type="button"
+                className="btn-modal-danger"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+              >
+                {isDeleting ? "Tar bort..." : "Ta bort"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
