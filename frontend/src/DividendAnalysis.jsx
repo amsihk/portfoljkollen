@@ -103,7 +103,10 @@ function DividendAnalysis({ dividends }) {
       <div className="dividend-content-grid">
         {/* Per-stock dividend breakdown */}
         <div className="dividend-table-section">
-          <h5>Utdelning per aktie (12 mån)</h5>
+          <div className="table-heading-row">
+            <h5>Utdelning per aktie (12 mån)</h5>
+            <span className="mobile-scroll-hint">← Svep i sidled →</span>
+          </div>
           <div className="dividend-table-wrapper">
             <table className="dividend-table">
               <thead>

@@ -1,6 +1,7 @@
 import PortfolioScoreCard from "./PortfolioScoreCard";
 import PerformanceChart from "./PerformanceChart";
 import DividendAnalysis from "./DividendAnalysis";
+import AnalysisGuide from "./AnalysisGuide";
 import "./PortfolioAnalysis.css";
 
 const PERIOD_OPTIONS = [
@@ -97,6 +98,9 @@ function PortfolioAnalysis({
           </div>
         )}
       </div>
+
+      {/* Collapsible glossary / explanation of all financial metrics */}
+      <AnalysisGuide />
 
       {/* Overall 0-100 Portfolio Score & Recommended Horizon */}
       {analysis.score && <PortfolioScoreCard scoreData={analysis.score} />}
@@ -270,7 +274,11 @@ function PortfolioAnalysis({
         </div>
 
         {hasCorrelation ? (
-          <div className="correlation-table-wrapper">
+          <>
+            <span className="mobile-scroll-hint mobile-scroll-hint-block">
+              ← Svep i sidled för att se hela matrisen →
+            </span>
+            <div className="correlation-table-wrapper">
             <table className="correlation-table">
               <thead>
                 <tr>
@@ -308,6 +316,7 @@ function PortfolioAnalysis({
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <p className="analysis-empty">
             Lägg till minst två aktier med historisk kursdata för att se

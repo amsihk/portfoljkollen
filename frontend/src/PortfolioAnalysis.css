@@ -590,6 +590,10 @@
   background-color: #f8fafc;
   border-radius: 6px;
   padding: 0.55rem 0.75rem;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 2px 0 4px rgba(15, 23, 42, 0.04);
 }
 
 .corr-cell {
@@ -827,6 +831,35 @@
   align-items: start;
 }
 
+.dividend-table-section,
+.dividend-chart-section {
+  min-width: 0;
+}
+
+.table-heading-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.table-heading-row h5 {
+  margin: 0;
+}
+
+.mobile-scroll-hint {
+  display: none;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.mobile-scroll-hint-block {
+  margin-bottom: 0.5rem;
+}
+
 .dividend-table-section h5,
 .dividend-chart-section h5 {
   margin: 0 0 0.75rem;
@@ -843,6 +876,8 @@
 
 .dividend-table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .dividend-table {
@@ -916,6 +951,189 @@
   height: 240px;
 }
 
+/* Collapsible financial metrics glossary / guide */
+.guide-card {
+  padding: 1rem 1.35rem;
+}
+
+.guide-master-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  background: none;
+  border: none;
+  padding: 0.15rem 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-master-text {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.guide-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.guide-master-toggle h4 {
+  margin: 0 0 0.15rem;
+}
+
+.guide-subtitle {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.guide-master-btn-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #2563eb;
+  white-space: nowrap;
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.guide-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.guide-item.open {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.guide-trigger {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-trigger:hover {
+  background-color: rgba(15, 23, 42, 0.02);
+}
+
+.guide-trigger-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.guide-trigger-text strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.guide-trigger-text span {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.guide-chevron {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background-color: #e2e8f0;
+  color: #334155;
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.guide-item.open .guide-chevron {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.guide-body {
+  padding: 0 1rem 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.guide-description {
+  margin: 0.8rem 0 0.85rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.guide-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.guide-level-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.guide-level-badge {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.guide-level-badge.tone-high {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.guide-level-badge.tone-mid {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.guide-level-badge.tone-low {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.guide-level-text {
+  color: #475569;
+  line-height: 1.4;
+}
+
 /* Responsive breakpoints */
 @media (max-width: 900px) {
   .score-card-layout {
@@ -933,6 +1151,37 @@
 
   .dividend-kpi-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .analysis-card {
+    padding: 1.05rem 1rem;
+  }
+
+  .mobile-scroll-hint {
+    display: inline-block;
+  }
+
+  .mobile-scroll-hint-block {
+    display: block;
+  }
+
+  .dividend-table th,
+  .dividend-table td {
+    padding: 0.5rem 0.45rem;
+    font-size: 0.79rem;
+  }
+
+  .corr-cell {
+    min-width: 48px;
+    padding: 0.48rem 0.35rem;
+    font-size: 0.76rem;
+  }
+
+  .correlation-table th {
+    font-size: 0.7rem;
+    padding: 0.4rem 0.35rem;
   }
 }
 
